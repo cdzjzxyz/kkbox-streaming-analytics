@@ -3,7 +3,7 @@ server:
 
 spring:
   application:
-    name: spotify-analysis-backend
+    name: kkbox-analysis-backend
 
   # 支持上传 50,000 行 CSV (~6MB) 及更大批量数据集
   servlet:
@@ -13,7 +13,7 @@ spring:
 
   # Hive Datasource Configuration
   datasource:
-    url: ${HIVE_JDBC_URL:jdbc:hive2://localhost:10009/spotify_db}
+    url: ${HIVE_JDBC_URL:jdbc:hive2://localhost:10009/kkbox_db}
     driver-class-name: org.apache.hive.jdbc.HiveDriver
     username: ${HIVE_USERNAME:root}
     password: ${HIVE_PASSWORD:}
@@ -44,7 +44,7 @@ deepseek:
 
 # Auth & JWT Configuration
 auth:
-  jwt-secret: ${JWT_SECRET:SpotifyBigDataThesis2026HmacSha256SecretKey!}
+  jwt-secret: ${JWT_SECRET:KkboxBigDataThesis2026HmacSha256SecretKey!}
   jwt-expiration-ms: 86400000
   admin-username: ${ADMIN_USERNAME:admin}
   admin-password: ${ADMIN_PASSWORD:admin123}

@@ -105,7 +105,7 @@ export default {
         const data = res.data
         systemStatus.value = {
           connected: data.elasticsearch === 'connected',
-          userCount: data.spotifyUsersCount || 0,
+          userCount: data.kkboxUsersCount || 0,
           samples: (data.sampleUserIds || []).join(', ') || '无',
           canLogin: data.canLogin
         }

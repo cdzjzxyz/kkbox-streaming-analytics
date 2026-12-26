@@ -1,10 +1,10 @@
-package com.spotify.service;
+package com.kkbox.service;
 
-import com.spotify.model.AdminUser;
-import com.spotify.model.UserDocument;
-import com.spotify.repository.AdminUserRepository;
-import com.spotify.repository.EsUserRepository;
-import com.spotify.security.PasswordUtil;
+import com.kkbox.model.AdminUser;
+import com.kkbox.model.UserDocument;
+import com.kkbox.repository.AdminUserRepository;
+import com.kkbox.repository.EsUserRepository;
+import com.kkbox.security.PasswordUtil;
 import org.elasticsearch.index.query.QueryBuilders;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -88,11 +88,11 @@ public class AdminUserService {
             log.warn("admin_users lookup failed: {}", e.getMessage());
         }
 
-        // 3. Spotify numeric user IDs for demo profile viewing (demo password: "123456")
+        // 3. KKBox numeric user IDs for demo profile viewing (demo password: "123456")
         if (cleanUser.matches("\\d+") && "123456".equals(password)) {
             try {
                 if (esUserRepository.existsById(cleanUser)) {
-                    log.info("Spotify demo user login via existsById: {}", cleanUser);
+                    log.info("KKBox demo user login via existsById: {}", cleanUser);
                     return "USER";
                 }
                 Long userIdLong = Long.parseLong(cleanUser);
@@ -102,7 +102,7 @@ public class AdminUserService {
                         .build();
                 SearchHits<UserDocument> hits = elasticsearchOperations.search(query, UserDocument.class);
                 if (hits.hasSearchHits()) {
-                    log.info("Spotify demo user login via termQuery: {}", cleanUser);
+                    log.info("KKBox demo user login via termQuery: {}", cleanUser);
                     return "USER";
                 }
             } catch (Exception e) {
@@ -120,7 +120,7 @@ public class AdminUserService {
         try {
             long count = esUserRepository.count();
             status.put("elasticsearch", "connected");
-            status.put("spotifyUsersCount", count);
+            status.put("kkboxUsersCount", count);
             status.put("canLogin", count > 0);
             if (count > 0) {
                 List<String> samples = new ArrayList<>();

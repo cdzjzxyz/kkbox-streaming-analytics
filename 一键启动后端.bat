@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo ============================================
-echo  Spotify 后端编译启动脚本
+echo  KKBox 后端编译启动脚本
 echo ============================================
 echo.
 
@@ -24,7 +24,7 @@ echo [成功] 编译完成！
 echo.
 
 echo [2/2] 正在启动 Spring Boot 服务 (端口 8088)...
-echo 请等待出现 "Started SpotifyAnalysisApplication" 字样...
+echo 请等待出现 "Started KkboxAnalysisApplication" 字样...
 echo 启动后请勿关闭本窗口！
 echo ============================================
 call mvn spring-boot:run -DskipTests

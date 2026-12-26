@@ -31,7 +31,7 @@ from pyspark.sql.functions import (
 )
 
 ES_HOST = os.environ.get("ES_HOST", "http://elasticsearch:9200")
-ES_INDEX = "spotify_users"
+ES_INDEX = "kkbox_users"
 
 # 显式 Mapping：与后端 Spring Data UserDocument (@MultiField text + keyword) 100% 一致
 ES_INDEX_MAPPING = {
@@ -170,12 +170,12 @@ def main():
     raw_count = raw_df.count()
     print(f"[ODS] Raw row count: {raw_count}")
 
-    spark.sql("CREATE DATABASE IF NOT EXISTS spotify_db")
-    spark.sql("USE spotify_db")
+    spark.sql("CREATE DATABASE IF NOT EXISTS kkbox_db")
+    spark.sql("USE kkbox_db")
 
     # 1. ODS Layer (ORC format, non-destructive overwrite)
-    raw_df.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ods_kkbox_user_behavior")
-    print("[ODS] Written spotify_db.ods_kkbox_user_behavior (ORC)")
+    raw_df.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ods_kkbox_user_behavior")
+    print("[ODS] Written kkbox_db.ods_kkbox_user_behavior (ORC)")
 
     # 2. DWD Layer: 去重、异常过滤、财务与在网周期特征衍生、商业价值象限划分
     print("[DWD] Cleaning, deduplicating, and enriching real KKBox subscriber records...")
@@ -224,10 +224,10 @@ def main():
     dwd_df.cache()
     dwd_count = dwd_df.count()
     print(f"[DWD] Cleaned row count: {dwd_count} (filtered {raw_count - dwd_count} invalid/duplicate rows)")
-    dwd_df.write.mode("overwrite").format("orc").saveAsTable("spotify_db.dwd_kkbox_user_behavior")
+    dwd_df.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.dwd_kkbox_user_behavior")
 
     # 3. DWS Layer: 轻度汇总宽表（保留可加性中间量 sum_* 供 ADS 层精准上卷，避免“平均值的平均”失真）
-    print("[DWS] Computing spotify_db.dws_user_behavior_summary...")
+    print("[DWS] Computing kkbox_db.dws_user_behavior_summary...")
     dws_df = dwd_df.groupBy("city", "subscription_type", "registered_via").agg(
         count("user_id").alias("user_count"),
         spark_sum(when(col("is_churn") == 0, 1).otherwise(0)).alias("active_users"),
@@ -247,7 +247,7 @@ def main():
         spark_round(avg("discount_rate"), 4).alias("avg_discount_rate"),
         spark_round(avg("survival_days"), 2).alias("avg_survival_days"),
     ).cache()
-    dws_df.write.mode("overwrite").format("orc").saveAsTable("spotify_db.dws_user_behavior_summary")
+    dws_df.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.dws_user_behavior_summary")
 
     # 4. ADS Layer (8 ORC Mart Tables)
     # 其中 5 张核心汇总集市直接从 DWS 轻度汇总层上卷 (Roll-up)，实现真正的分层复用；
@@ -271,7 +271,7 @@ def main():
         spark_sum("churn_users").alias("churn_users"),
         spark_round(spark_sum("churn_users") * 100.0 / spark_sum("user_count"), 2).alias("churn_rate"),
     )
-    ads_kpi.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_overview_kpi")
+    ads_kpi.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ads_overview_kpi")
 
     print("[ADS] Computing ads_demographics (from DWD: requires age_group & gender)...")
     ads_demo = dwd_df.groupBy("city", "age_group", "gender").agg(
@@ -279,7 +279,7 @@ def main():
         spark_sum("is_paid").alias("paid_user_count"),
         spark_sum("is_auto_renew").alias("auto_renew_count"),
     )
-    ads_demo.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_demographics")
+    ads_demo.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ads_demographics")
 
     print("[ADS] Computing ads_subscription_trends (rolled up from DWS)...")
     ads_sub = dws_df.groupBy("subscription_type").agg(
@@ -291,7 +291,7 @@ def main():
         spark_round(spark_sum("churn_users") * 100.0 / spark_sum("user_count"), 2).alias("churn_rate"),
         spark_round(spark_sum("sum_survival_days") / spark_sum("user_count"), 2).alias("avg_survival_days"),
     )
-    ads_sub.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_subscription_trends")
+    ads_sub.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ads_subscription_trends")
 
     print("[ADS] Computing ads_channel_behavior (rolled up from DWS)...")
     ads_channel = dws_df.groupBy("registered_via").agg(
@@ -302,7 +302,7 @@ def main():
         spark_round(spark_sum("churn_users") * 100.0 / spark_sum("user_count"), 2).alias("churn_rate"),
         spark_round(spark_sum("sum_survival_days") / spark_sum("user_count"), 2).alias("avg_survival_days"),
     )
-    ads_channel.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_channel_behavior")
+    ads_channel.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ads_channel_behavior")
 
     print("[ADS] Computing ads_city_distribution (rolled up from DWS)...")
     ads_city = dws_df.groupBy("city").agg(
@@ -312,7 +312,7 @@ def main():
         spark_round(spark_sum("auto_renew_users") * 100.0 / spark_sum("user_count"), 2).alias("auto_renew_rate"),
         spark_round(spark_sum("churn_users") * 100.0 / spark_sum("user_count"), 2).alias("churn_rate"),
     )
-    ads_city.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_city_distribution")
+    ads_city.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ads_city_distribution")
 
     print("[ADS] Computing ads_payment_pricing (from DWD: requires price_bucket)...")
     price_tiers = (
@@ -352,7 +352,7 @@ def main():
         .select("price_bucket", "bucket_type", "user_count", "avg_actual_paid", "churn_rate")
     )
     ads_pricing = price_tiers.union(discount_tiers)
-    ads_pricing.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_payment_pricing")
+    ads_pricing.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ads_payment_pricing")
 
     print("[ADS] Computing ads_renewal_churn (rolled up from DWS)...")
     ads_rc = dws_df.groupBy("city", "subscription_type").agg(
@@ -361,7 +361,7 @@ def main():
         spark_sum("auto_renew_users").alias("auto_renew_users"),
         spark_sum("churn_users").alias("churn_users"),
     )
-    ads_rc.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_renewal_churn")
+    ads_rc.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ads_renewal_churn")
     dws_df.unpersist()
 
     print("[ADS] Computing ads_signup_cohort...")
@@ -377,7 +377,7 @@ def main():
         )
         .orderBy("signup_year")
     )
-    ads_cohort.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_signup_cohort")
+    ads_cohort.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ads_signup_cohort")
 
     # 5. Distributed sync of cleaned DWD detail rows (canonical 20 columns) to Elasticsearch
     es_cols = [

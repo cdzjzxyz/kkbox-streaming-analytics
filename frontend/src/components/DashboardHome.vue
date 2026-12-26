@@ -542,7 +542,7 @@ export default {
 }
 
 .stroke-green {
-  stroke: var(--spotify-green);
+  stroke: var(--kkbox-green);
   filter: drop-shadow(0 0 4px rgba(29, 185, 84, 0.5));
 }
 

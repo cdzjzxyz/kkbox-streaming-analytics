@@ -1,9 +1,9 @@
-package com.spotify.controller;
+package com.kkbox.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.spotify.service.HiveMetricsService;
-import com.spotify.service.MlPredictionService;
+import com.kkbox.service.HiveMetricsService;
+import com.kkbox.service.MlPredictionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

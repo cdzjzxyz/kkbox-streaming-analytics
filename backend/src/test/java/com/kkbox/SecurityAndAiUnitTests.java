@@ -1,8 +1,8 @@
-package com.spotify;
+package com.kkbox;
 
-import com.spotify.controller.AiChatController;
-import com.spotify.security.JwtUtil;
-import com.spotify.security.PasswordUtil;
+import com.kkbox.controller.AiChatController;
+import com.kkbox.security.JwtUtil;
+import com.kkbox.security.PasswordUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 

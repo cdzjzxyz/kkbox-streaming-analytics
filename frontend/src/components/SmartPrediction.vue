@@ -19,11 +19,11 @@
               <div class="form-row-custom">
                 <div class="form-group-custom">
                   <label class="form-label-custom">用户年龄 (16 - 65 岁)</label>
-                  <input type="number" v-model.number="form.age" class="spotify-input" min="16" max="65" />
+                  <input type="number" v-model.number="form.age" class="kkbox-input" min="16" max="65" />
                 </div>
                 <div class="form-group-custom">
                   <label class="form-label-custom">用户性别</label>
-                  <select v-model="form.gender" class="spotify-select-input">
+                  <select v-model="form.gender" class="kkbox-select-input">
                     <option value="male">男 (male)</option>
                     <option value="female">女 (female)</option>
                   </select>
@@ -33,13 +33,13 @@
               <div class="form-row-custom">
                 <div class="form-group-custom">
                   <label class="form-label-custom">所在城市区域</label>
-                  <select v-model="form.city" class="spotify-select-input">
+                  <select v-model="form.city" class="kkbox-select-input">
                     <option v-for="c in citiesList" :key="c.en" :value="c.en">{{ c.zh }}</option>
                   </select>
                 </div>
                 <div class="form-group-custom">
                   <label class="form-label-custom">注册获客渠道</label>
-                  <select v-model="form.registered_via" class="spotify-select-input">
+                  <select v-model="form.registered_via" class="kkbox-select-input">
                     <option v-for="ch in channelsList" :key="ch.en" :value="ch.en">{{ ch.zh }}</option>
                   </select>
                 </div>
@@ -48,14 +48,14 @@
               <div class="form-row-custom">
                 <div class="form-group-custom">
                   <label class="form-label-custom">自动续费开关 (第一大防流失因子)</label>
-                  <select v-model.number="form.is_auto_renew" class="spotify-select-input">
+                  <select v-model.number="form.is_auto_renew" class="kkbox-select-input">
                     <option :value="1">已开启自动续费 (1)</option>
                     <option :value="0">未开启/手动续费 (0)</option>
                   </select>
                 </div>
                 <div class="form-group-custom">
                   <label class="form-label-custom">订阅套餐层级</label>
-                  <select v-model="form.subscription_type" class="spotify-select-input" @change="onPlanTierChange">
+                  <select v-model="form.subscription_type" class="kkbox-select-input" @change="onPlanTierChange">
                     <option v-for="s in subscriptionTypesList" :key="s.en" :value="s.en">{{ s.zh }}</option>
                   </select>
                 </div>
@@ -68,7 +68,7 @@
               <div class="form-group-custom">
                 <label class="form-label-custom">账号在网时长 (1 - 150 个月)</label>
                 <div class="slider-wrapper">
-                  <input type="range" v-model.number="form.tenure_months" min="1" max="150" step="1" class="spotify-slider" />
+                  <input type="range" v-model.number="form.tenure_months" min="1" max="150" step="1" class="kkbox-slider" />
                   <span class="slider-value-text">{{ form.tenure_months }} 个月</span>
                 </div>
               </div>
@@ -76,7 +76,7 @@
               <div class="form-group-custom">
                 <label class="form-label-custom">订阅套餐周期 (0 - 410 天)</label>
                 <div class="slider-wrapper">
-                  <input type="range" v-model.number="form.payment_plan_days" min="0" max="410" step="1" class="spotify-slider" />
+                  <input type="range" v-model.number="form.payment_plan_days" min="0" max="410" step="1" class="kkbox-slider" />
                   <span class="slider-value-text">{{ form.payment_plan_days }} 天</span>
                 </div>
               </div>
@@ -84,7 +84,7 @@
               <div class="form-group-custom">
                 <label class="form-label-custom">套餐标价金额 (0 - 2000 NTD)</label>
                 <div class="slider-wrapper">
-                  <input type="range" v-model.number="form.plan_list_price" min="0" max="2000" step="10" class="spotify-slider" />
+                  <input type="range" v-model.number="form.plan_list_price" min="0" max="2000" step="10" class="kkbox-slider" />
                   <span class="slider-value-text">{{ form.plan_list_price }} NTD</span>
                 </div>
               </div>
@@ -92,7 +92,7 @@
               <div class="form-group-custom">
                 <label class="form-label-custom">实际支付金额 (0 - 2000 NTD)</label>
                 <div class="slider-wrapper">
-                  <input type="range" v-model.number="form.actual_amount_paid" min="0" max="2000" step="10" class="spotify-slider" />
+                  <input type="range" v-model.number="form.actual_amount_paid" min="0" max="2000" step="10" class="kkbox-slider" />
                   <span class="slider-value-text">{{ form.actual_amount_paid }} NTD</span>
                 </div>
               </div>
@@ -100,14 +100,14 @@
               <div class="form-row-custom" style="margin-top: 2px;">
                 <div class="form-group-custom">
                   <label class="form-label-custom" title="零泄露隔离：不输入ML分类器，仅用于人工运营告警提示">主动退订标记 (仅规则告警·防泄露)</label>
-                  <select v-model.number="form.is_cancel" class="spotify-select-input">
+                  <select v-model.number="form.is_cancel" class="kkbox-select-input">
                     <option :value="0">未主动退订 (0)</option>
                     <option :value="1">已发起退订 (1)</option>
                   </select>
                 </div>
                 <div class="form-group-custom">
                   <label class="form-label-custom">实时计算折扣额</label>
-                  <input type="text" :value="Math.max(0, form.plan_list_price - form.actual_amount_paid) + ' NTD'" class="spotify-input" disabled />
+                  <input type="text" :value="Math.max(0, form.plan_list_price - form.actual_amount_paid) + ' NTD'" class="kkbox-input" disabled />
                 </div>
               </div>
             </div>
@@ -729,7 +729,7 @@ export default {
   color: var(--text-muted);
 }
 
-.spotify-input {
+.kkbox-input {
   width: 100%;
   padding: 6px 12px;
   background: #18181b;
@@ -740,11 +740,11 @@ export default {
   outline: none;
 }
 
-.spotify-input.date-input {
+.kkbox-input.date-input {
   cursor: pointer;
 }
 
-.spotify-select-input {
+.kkbox-select-input {
   width: 100%;
   padding: 6px 12px;
   background: #18181b;
@@ -764,7 +764,7 @@ export default {
   margin-top: 2px;
 }
 
-.spotify-slider {
+.kkbox-slider {
   flex: 1;
   -webkit-appearance: none;
   height: 3px;
@@ -774,16 +774,16 @@ export default {
   cursor: pointer;
 }
 
-.spotify-slider::-webkit-slider-thumb {
+.kkbox-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--spotify-green);
+  background: var(--kkbox-green);
   transition: transform 0.1s;
 }
 
-.spotify-slider::-webkit-slider-thumb:hover {
+.kkbox-slider::-webkit-slider-thumb:hover {
   transform: scale(1.2);
 }
 
@@ -811,7 +811,7 @@ export default {
 }
 
 .star-icon.active {
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
 }
 
 .star-icon:hover {
@@ -966,7 +966,7 @@ export default {
 .cluster-name-text {
   font-size: 0.78rem;
   font-weight: 800;
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
 }
 
 .cluster-desc-text {
@@ -1113,7 +1113,7 @@ export default {
 
 .b-status-badge.good {
   background: rgba(29, 185, 84, 0.1);
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
 }
 
 .b-status-badge.bad {
@@ -1206,7 +1206,7 @@ export default {
   text-align: justify;
 }
 
-/* Spotify Targeted Playlist card (Fills bottom of right column) */
+/* KKBox Targeted Playlist card (Fills bottom of right column) */
 .playlist-card-right {
   flex: 1;
   min-height: 0;
@@ -1309,7 +1309,7 @@ export default {
 
 .pl-match {
   font-size: 0.5rem;
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
   font-weight: 700;
   text-align: left;
 }

@@ -13,28 +13,28 @@
       <div class="search-inputs-row">
         <div class="search-input-wrapper">
           <span class="search-icon-inside"></span>
-          <input type="text" v-model="keyword" class="spotify-search-input" placeholder="搜索订户 ID、KKBox msno 哈希、套餐层级、城市..." @keyup.enter="fetchUsers" />
+          <input type="text" v-model="keyword" class="kkbox-search-input" placeholder="搜索订户 ID、KKBox msno 哈希、套餐层级、城市..." @keyup.enter="fetchUsers" />
         </div>
         <div class="dropdown-wrapper">
-          <select v-model="city" class="spotify-select" @change="fetchUsers">
+          <select v-model="city" class="kkbox-select" @change="fetchUsers">
             <option value="">全部城市区</option>
             <option v-for="c in citiesList" :key="c.en" :value="c.en">{{ c.zh }}</option>
           </select>
         </div>
         <div class="dropdown-wrapper">
-          <select v-model="registeredVia" class="spotify-select" @change="fetchUsers">
+          <select v-model="registeredVia" class="kkbox-select" @change="fetchUsers">
             <option value="">全部获客渠道</option>
             <option v-for="ch in channelsList" :key="ch.en" :value="ch.en">{{ ch.zh }}</option>
           </select>
         </div>
         <div class="dropdown-wrapper">
-          <select v-model="subscriptionType" class="spotify-select" @change="fetchUsers">
+          <select v-model="subscriptionType" class="kkbox-select" @change="fetchUsers">
             <option value="">全部套餐层级</option>
             <option v-for="s in subscriptionTypesList" :key="s.en" :value="s.en">{{ s.zh }}</option>
           </select>
         </div>
-        <button class="spotify-btn-search" @click="fetchUsers">搜 索</button>
-        <button class="spotify-btn-reset" @click="resetFilters" title="清空全部筛选条件">重 置</button>
+        <button class="kkbox-btn-search" @click="fetchUsers">搜 索</button>
+        <button class="kkbox-btn-reset" @click="resetFilters" title="清空全部筛选条件">重 置</button>
       </div>
     </div>
 
@@ -43,8 +43,8 @@
         <h3 class="card-title">匹配真实订户 (共 {{ totalElements.toLocaleString() }} 名)</h3>
         <div v-if="loading" class="list-state-msg"><div class="spinner-mini"></div><span>正在连接 ES 毫秒检索...</span></div>
         <div v-else-if="users.length === 0" class="list-state-msg empty">未找到匹配的 KKBox 真实订户</div>
-        <div v-else class="spotify-users-list">
-          <div v-for="user in users" :key="user.user_id" :class="['spotify-user-item', { active: selectedUser && selectedUser.user_id === user.user_id }]" @click="selectUser(user)">
+        <div v-else class="kkbox-users-list">
+          <div v-for="user in users" :key="user.user_id" :class="['kkbox-user-item', { active: selectedUser && selectedUser.user_id === user.user_id }]" @click="selectUser(user)">
             <div class="user-avatar-circle" :style="{ background: getSubColor(user.subscription_type) }">
               <span class="avatar-text">#{{ String(user.user_id).slice(-2) }}</span>
             </div>
@@ -71,7 +71,7 @@
           <p>请在左侧列表选择一名真实 KKBox 订户查看 360° 商业画像</p>
         </div>
 
-        <div v-else class="spotify-profile-panel">
+        <div v-else class="kkbox-profile-panel">
           <div class="profile-hero-banner" :style="{ background: `linear-gradient(180deg, ${getSubColor(selectedUser.subscription_type)}55 0%, #111114 100%)` }">
             <div class="hero-left">
               <div class="hero-avatar" :style="{ background: getSubColor(selectedUser.subscription_type) }">
@@ -345,7 +345,7 @@ export default {
   color: #000;
 }
 
-.spotify-btn-reset {
+.kkbox-btn-reset {
   padding: 8px 14px;
   border-radius: 30px;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -358,7 +358,7 @@ export default {
   transition: all 0.2s;
 }
 
-.spotify-btn-reset:hover {
+.kkbox-btn-reset:hover {
   background: #333;
   color: #fff;
 }
@@ -401,7 +401,7 @@ export default {
   color: var(--text-muted);
 }
 
-.spotify-search-input {
+.kkbox-search-input {
   width: 100%;
   padding: 8px 12px 8px 32px;
   background: #18181b;
@@ -413,7 +413,7 @@ export default {
   transition: background-color 0.2s, border-color 0.2s;
 }
 
-.spotify-search-input:focus {
+.kkbox-search-input:focus {
   background: #2a2a2a;
   border-color: rgba(255,255,255,0.2);
 }
@@ -422,7 +422,7 @@ export default {
   flex: 1;
 }
 
-.spotify-select {
+.kkbox-select {
   width: 100%;
   padding: 8px 12px;
   background: #18181b;
@@ -435,13 +435,13 @@ export default {
   transition: background-color 0.2s;
 }
 
-.spotify-select:focus {
+.kkbox-select:focus {
   background: #2a2a2a;
 }
 
-.spotify-btn-search {
+.kkbox-btn-search {
   padding: 8px 24px;
-  background: var(--spotify-green);
+  background: var(--kkbox-green);
   color: #000;
   font-weight: 700;
   font-size: 0.82rem;
@@ -451,12 +451,12 @@ export default {
   transition: background-color 0.2s, transform 0.1s;
 }
 
-.spotify-btn-search:hover {
-  background: var(--spotify-green-hover);
+.kkbox-btn-search:hover {
+  background: var(--kkbox-green-hover);
   transform: scale(1.02);
 }
 
-.spotify-btn-search:active {
+.kkbox-btn-search:active {
   transform: scale(0.98);
 }
 
@@ -495,7 +495,7 @@ export default {
   color: var(--text-muted);
 }
 
-.spotify-users-list {
+.kkbox-users-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -504,7 +504,7 @@ export default {
   padding-right: 4px;
 }
 
-.spotify-user-item {
+.kkbox-user-item {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -514,11 +514,11 @@ export default {
   transition: background-color 0.2s;
 }
 
-.spotify-user-item:hover {
+.kkbox-user-item:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
-.spotify-user-item.active {
+.kkbox-user-item.active {
   background: rgba(255, 255, 255, 0.12);
 }
 
@@ -570,8 +570,8 @@ export default {
   flex-shrink: 0;
 }
 
-.spotify-user-item.active .user-item-genre-badge {
-  background: var(--spotify-green);
+.kkbox-user-item.active .user-item-genre-badge {
+  background: var(--kkbox-green);
   color: #000 !important;
 }
 
@@ -592,8 +592,8 @@ export default {
   opacity: 0.5;
 }
 
-/* Spotify Profile Panel */
-.spotify-profile-panel {
+/* KKBox Profile Panel */
+.kkbox-profile-panel {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -683,7 +683,7 @@ export default {
 
 .status-badge.active {
   background: rgba(29, 185, 84, 0.1);
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
   border-color: rgba(29, 185, 84, 0.2);
 }
 
@@ -744,7 +744,7 @@ export default {
 }
 
 .btn-import-sandbox {
-  background: var(--spotify-green);
+  background: var(--kkbox-green);
   color: #000;
   font-size: 0.58rem;
   font-weight: 800;
@@ -756,7 +756,7 @@ export default {
 }
 
 .btn-import-sandbox:hover {
-  background: var(--spotify-green-hover);
+  background: var(--kkbox-green-hover);
   transform: scale(1.05);
 }
 
@@ -808,7 +808,7 @@ export default {
   color: #fff;
 }
 
-.spec-val.val-green { color: var(--spotify-green); }
+.spec-val.val-green { color: var(--kkbox-green); }
 .spec-val.val-pink { color: #f87171; }
 .spec-val.val-orange { color: #f59e0b; }
 
@@ -900,7 +900,7 @@ export default {
   width: 14px;
   height: 14px;
   border: 2px solid rgba(255,255,255,0.1);
-  border-top-color: var(--spotify-green);
+  border-top-color: var(--kkbox-green);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }

@@ -1,6 +1,6 @@
-package com.spotify.repository;
+package com.kkbox.repository;
 
-import com.spotify.model.AdminUser;
+import com.kkbox.model.AdminUser;
 import org.springframework.data.elasticsearch.repository.ElasticsearchRepository;
 import org.springframework.stereotype.Repository;
 

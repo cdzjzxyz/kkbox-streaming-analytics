@@ -1,7 +1,7 @@
-package com.spotify.config;
+package com.kkbox.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.spotify.security.JwtUtil;
+import com.kkbox.security.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;

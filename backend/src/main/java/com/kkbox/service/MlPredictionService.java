@@ -1,4 +1,4 @@
-package com.spotify.service;
+package com.kkbox.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

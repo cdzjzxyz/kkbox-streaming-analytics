@@ -8,7 +8,7 @@ services:
   # Hadoop NameNode
   namenode:
     image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
-    container_name: spotify-namenode
+    container_name: kkbox-namenode
     restart: always
     ports:
       - "9870:9870"
@@ -16,7 +16,7 @@ services:
     volumes:
       - hadoop_namenode:/hadoop/dfs/name
     environment:
-      - CLUSTER_NAME=spotify-cluster
+      - CLUSTER_NAME=kkbox-cluster
       - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
     networks:
       bigdata-net:
@@ -26,7 +26,7 @@ services:
   # Hadoop DataNode
   datanode:
     image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
-    container_name: spotify-datanode
+    container_name: kkbox-datanode
     restart: always
     ports:
       - "9864:9864"
@@ -42,7 +42,7 @@ services:
   # Hive Metastore Database (PostgreSQL)
   metastore-db:
     image: postgres:13
-    container_name: spotify-metastore-db
+    container_name: kkbox-metastore-db
     restart: always
     environment:
       - POSTGRES_DB=metastore
@@ -60,7 +60,7 @@ services:
   # Hive Metastore Service
   hive-metastore:
     image: bde2020/hive:2.3.2-postgresql-metastore
-    container_name: spotify-hive-metastore
+    container_name: kkbox-hive-metastore
     restart: always
     command: /opt/hive/bin/hive --service metastore
     volumes:
@@ -85,7 +85,7 @@ services:
   # HiveServer2 (Thrift JDBC Server)
   hiveserver2:
     image: bde2020/hive:2.3.2-postgresql-metastore
-    container_name: spotify-hiveserver2
+    container_name: kkbox-hiveserver2
     restart: always
     command: /opt/hive/bin/hive --service hiveserver2
     ports:
@@ -108,7 +108,7 @@ services:
   # Spark Master
   spark-master:
     image: bde2020/spark-master:3.1.1-hadoop3.2
-    container_name: spotify-spark-master
+    container_name: kkbox-spark-master
     restart: always
     ports:
       - "8080:8080"
@@ -125,7 +125,7 @@ services:
   # Spark Worker
   spark-worker:
     image: bde2020/spark-worker:3.1.1-hadoop3.2
-    container_name: spotify-spark-worker
+    container_name: kkbox-spark-worker
     restart: always
     ports:
       - "8081:8081"
@@ -141,7 +141,7 @@ services:
   # Elasticsearch (Single-node)
   elasticsearch:
     image: elasticsearch:7.17.0
-    container_name: spotify-elasticsearch
+    container_name: kkbox-elasticsearch
     restart: always
     ports:
       - "9200:9200"
@@ -166,7 +166,7 @@ services:
     build:
       context: ..
       dockerfile: docker/ml-service/Dockerfile
-    container_name: spotify-ml-service
+    container_name: kkbox-ml-service
     restart: always
     ports:
       - "5000:5000"

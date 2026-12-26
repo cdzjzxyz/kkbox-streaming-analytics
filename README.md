@@ -96,7 +96,7 @@ copy .env.example .env
 ```bash
 cd docker
 docker compose up -d --build
-docker exec -it spotify-spark-master /spark/bin/spark-submit --master spark://spark-master:7077 /app/spark_etl_process.py
+docker exec -it kkbox-spark-master /spark/bin/spark-submit --master spark://spark-master:7077 /app/spark_etl_process.py
 ```
 > 若仅快速本地验证检索与推理，也可直接运行 `python spark/load_kkbox_to_es.py` 将 50,000 条真实订户灌入 Elasticsearch。
 

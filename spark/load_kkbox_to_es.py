@@ -1,5 +1,5 @@
 """
-Lightweight Real KKBox -> Elasticsearch Bulk Indexer (Only touches 'spotify_users' index)
+Lightweight Real KKBox -> Elasticsearch Bulk Indexer (Only touches 'kkbox_users' index)
 Uses the exact explicit MultiField Mapping from spark_etl_process.py so Spring Boot & Vue 3
 can run immediately against 50,000 genuine WSDM KKBox records.
 """
@@ -13,7 +13,7 @@ import urllib.request
 import pandas as pd
 
 ES_HOST = os.environ.get("ES_HOST", "http://localhost:9200")
-ES_INDEX = "spotify_users"
+ES_INDEX = "kkbox_users"
 
 ES_INDEX_MAPPING = {
     "settings": {

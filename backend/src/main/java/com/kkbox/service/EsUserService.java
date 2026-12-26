@@ -1,7 +1,7 @@
-package com.spotify.service;
+package com.kkbox.service;
 
-import com.spotify.model.UserDocument;
-import com.spotify.repository.EsUserRepository;
+import com.kkbox.model.UserDocument;
+import com.kkbox.repository.EsUserRepository;
 import org.elasticsearch.index.query.BoolQueryBuilder;
 import org.elasticsearch.index.query.QueryBuilders;
 import org.elasticsearch.index.query.functionscore.ScoreFunctionBuilders;
@@ -201,7 +201,7 @@ public class EsUserService {
         long totalDocs = esUserRepository.count();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("success", true);
-        result.put("index", "spotify_users");
+        result.put("index", "kkbox_users");
         result.put("totalDocs", totalDocs);
         result.put("refreshedAt", Instant.now().toString());
         result.put("message", "Elasticsearch 真实 KKBox 索引已刷新并清理大盘聚合缓存，当前文档总数：" + totalDocs);

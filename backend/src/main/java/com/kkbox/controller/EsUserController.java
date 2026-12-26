@@ -1,7 +1,7 @@
-package com.spotify.controller;
+package com.kkbox.controller;
 
-import com.spotify.model.UserDocument;
-import com.spotify.service.EsUserService;
+import com.kkbox.model.UserDocument;
+import com.kkbox.service.EsUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;

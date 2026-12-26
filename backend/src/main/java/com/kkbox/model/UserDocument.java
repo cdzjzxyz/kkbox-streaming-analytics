@@ -1,4 +1,4 @@
-package com.spotify.model;
+package com.kkbox.model;
 
 import lombok.Data;
 import org.springframework.data.annotation.Id;
@@ -15,7 +15,7 @@ import org.springframework.data.elasticsearch.annotations.Setting;
  * MultiField (text + keyword)，保证全文检索、精确过滤、聚合与排序在任意初始化顺序下完全兼容。
  */
 @Data
-@Document(indexName = "spotify_users")
+@Document(indexName = "kkbox_users")
 @Setting(shards = 1, replicas = 0, settingPath = "")
 public class UserDocument {
 

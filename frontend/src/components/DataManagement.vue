@@ -7,7 +7,7 @@
             <span class="es-status-emoji"></span>
             <div class="es-status-info">
               <span class="es-status-label">Elasticsearch 真实商业底座</span>
-              <span class="es-status-value">spotify_users (WSDM KKBox)</span>
+              <span class="es-status-value">kkbox_users (WSDM KKBox)</span>
               <span class="es-status-sub-desc">当前检索匹配 {{ totalElements.toLocaleString() }} 名真实订户</span>
             </div>
           </div>
@@ -367,9 +367,9 @@ export default {
 }
 
 .btn-toolbox:hover {
-  background: var(--spotify-green);
+  background: var(--kkbox-green);
   color: #09090b;
-  border-color: var(--spotify-green);
+  border-color: var(--kkbox-green);
 }
 
 .btn-toolbox:active {
@@ -377,7 +377,7 @@ export default {
 }
 
 .status-green {
-  color: var(--spotify-green) !important;
+  color: var(--kkbox-green) !important;
 }
 
 /* Subscription Type Badges */
@@ -391,7 +391,7 @@ export default {
 
 .badge-sub-pill.premium {
   background: rgba(29, 185, 84, 0.08);
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
   border: 1px solid rgba(29, 185, 84, 0.25);
 }
 
@@ -453,7 +453,7 @@ export default {
 
 .btn-secondary.glow:hover {
   box-shadow: 0 0 15px rgba(29, 185, 84, 0.15);
-  border-color: var(--spotify-green);
+  border-color: var(--kkbox-green);
 }
 
 /* Data Table Styles */
@@ -500,7 +500,7 @@ export default {
 .sort-arrow {
   display: inline-block;
   margin-left: 4px;
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
   font-weight: bold;
 }
 
@@ -526,7 +526,7 @@ export default {
 
 .sub-badge {
   background: rgba(29, 185, 84, 0.12);
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
   border: 1px solid rgba(29, 185, 84, 0.2);
 }
 
@@ -536,7 +536,7 @@ export default {
 }
 
 .green {
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
 }
 
 /* Actions styling */
@@ -646,7 +646,7 @@ export default {
   width: 28px;
   height: 28px;
   border: 3px stroke rgba(255, 255, 255, 0.1);
-  border-top: 3px solid var(--spotify-green);
+  border-top: 3px solid var(--kkbox-green);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }

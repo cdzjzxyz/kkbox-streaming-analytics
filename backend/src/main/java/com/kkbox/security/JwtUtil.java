@@ -1,4 +1,4 @@
-package com.spotify.security;
+package com.kkbox.security;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,7 +21,7 @@ public class JwtUtil {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Value("${auth.jwt-secret:SpotifyBigDataThesis2026HmacSha256SecretKey!}")
+    @Value("${auth.jwt-secret:KkboxBigDataThesis2026HmacSha256SecretKey!}")
     private String jwtSecret;
 
     @Value("${auth.jwt-expiration-ms:86400000}")

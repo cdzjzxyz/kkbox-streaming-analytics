@@ -3,8 +3,8 @@
 -- ODS (Raw) -> DWD (Cleaned & Enriched) -> DWS (Light Summary) -> ADS (Marts)
 -- Data Source: WSDM 2017 KKBox Churn Prediction Challenge (Kvamme et al. 2019)
 -- ============================================================================
-CREATE DATABASE IF NOT EXISTS spotify_db;
-USE spotify_db;
+CREATE DATABASE IF NOT EXISTS kkbox_db;
+USE kkbox_db;
 
 -- ----------------------------------------------------------------------------
 -- 1. ODS Layer: 原始真实商业订阅数据接入层 (Raw KKBox Real Subscriber Records)

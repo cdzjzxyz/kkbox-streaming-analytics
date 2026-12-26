@@ -1,7 +1,7 @@
-package com.spotify.controller;
+package com.kkbox.controller;
 
-import com.spotify.security.JwtUtil;
-import com.spotify.service.AdminUserService;
+import com.kkbox.security.JwtUtil;
+import com.kkbox.service.AdminUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

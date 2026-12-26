@@ -1,6 +1,6 @@
-package com.spotify.repository;
+package com.kkbox.repository;
 
-import com.spotify.model.UserDocument;
+import com.kkbox.model.UserDocument;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.elasticsearch.repository.ElasticsearchRepository;

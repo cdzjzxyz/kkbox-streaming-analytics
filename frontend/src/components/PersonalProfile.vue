@@ -577,14 +577,14 @@ export default {
   width: 68px; height: 68px; flex-shrink: 0;
   border-radius: 50%;
   background: var(--bg-card-hover);
-  border: 1.5px solid var(--spotify-green);
+  border: 1.5px solid var(--kkbox-green);
   padding: 3px;
 }
 .avatar-circle {
   width: 100%; height: 100%; border-radius: 50%;
   background: #111114;
   display: flex; align-items: center; justify-content: center;
-  font-size: 1.8rem; font-weight: 900; color: var(--spotify-green);
+  font-size: 1.8rem; font-weight: 900; color: var(--kkbox-green);
 }
 .hero-id { font-size: 1.3rem; font-weight: 800; color: #fff; }
 .hero-sub { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
@@ -765,18 +765,18 @@ export default {
   padding: 8px;
 }
 .pp-form-control option:checked {
-  background: var(--spotify-green);
+  background: var(--kkbox-green);
   color: #000;
 }
 .pp-submit-btn {
   width: 100%; padding: 10px;
-  background: var(--spotify-green);
+  background: var(--kkbox-green);
   color: #000;
   font-size: 0.88rem; font-weight: 700; border-radius: 30px;
   border: none; cursor: pointer; transition: all 0.2s;
 }
 .pp-submit-btn:hover {
-  background: var(--spotify-green-hover);
+  background: var(--kkbox-green-hover);
   transform: scale(1.02);
 }
 

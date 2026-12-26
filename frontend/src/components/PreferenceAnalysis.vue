@@ -17,7 +17,7 @@
 
         <div class="player-album">
           <div class="album-disc">
-            <img src="/spotify-logo.svg" class="spotify-logo-rotate" alt="Streaming Disc" />
+            <img src="/kkbox-logo.svg" class="kkbox-logo-rotate" alt="Streaming Disc" />
           </div>
         </div>
 
@@ -360,7 +360,7 @@ export default {
 .player-title {
   font-size: 0.65rem;
   font-weight: 700;
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
   letter-spacing: 1px;
 }
 
@@ -373,7 +373,7 @@ export default {
 
 .visualizer-bars .bar {
   width: 2.5px;
-  background: var(--spotify-green);
+  background: var(--kkbox-green);
   border-radius: 1px;
   animation: bounce 1.2s ease-in-out infinite alternate;
 }
@@ -419,7 +419,7 @@ export default {
   border: 2px solid #000;
 }
 
-.spotify-logo-rotate {
+.kkbox-logo-rotate {
   width: 36px;
   height: 36px;
   filter: drop-shadow(0 0 5px rgba(29, 185, 84, 0.8));
@@ -467,7 +467,7 @@ export default {
 }
 
 .metric-val {
-  color: var(--spotify-green);
+  color: var(--kkbox-green);
   font-weight: 800;
 }
 
@@ -486,7 +486,7 @@ export default {
 
 .progress-fill.green {
   background: linear-gradient(90deg, #34d399, #1ed760);
-  box-shadow: 0 0 5px var(--spotify-green);
+  box-shadow: 0 0 5px var(--kkbox-green);
 }
 
 .progress-time {

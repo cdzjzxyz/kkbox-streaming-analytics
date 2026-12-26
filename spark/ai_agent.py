@@ -19,7 +19,7 @@ import pandas as pd
 DEEPSEEK_API_URL = os.environ.get("DEEPSEEK_API_URL", "https://api.deepseek.com/chat/completions")
 DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-chat")
 ES_URL = os.environ.get("ES_URL", "http://127.0.0.1:9200").rstrip("/")
-ES_INDEX = os.environ.get("ES_INDEX", "spotify_users")
+ES_INDEX = os.environ.get("ES_INDEX", "kkbox_users")
 MAX_TOOL_ROUNDS = 3
 API_TIMEOUT_SEC = 30
 ES_TIMEOUT_SEC = 3

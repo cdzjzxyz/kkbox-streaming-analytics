@@ -1,4 +1,4 @@
-package com.spotify.model;
+package com.kkbox.model;
 
 import lombok.Data;
 import org.springframework.data.annotation.Id;

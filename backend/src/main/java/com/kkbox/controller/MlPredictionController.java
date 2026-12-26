@@ -1,6 +1,6 @@
-package com.spotify.controller;
+package com.kkbox.controller;
 
-import com.spotify.service.MlPredictionService;
+import com.kkbox.service.MlPredictionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
