@@ -1,0 +1,54 @@
+{
+  "source_dataset": "WSDM 2017 KKBox Churn Prediction Challenge (pytorch-survival/kkbox, Kvamme et al. JMLR 2019)",
+  "raw_parquet_rows": 1786358,
+  "raw_unique_subscribers": 1582202,
+  "cleaned_valid_rows": 753657,
+  "cleaned_unique_subscribers": 613684,
+  "sampled_rows": 50000,
+  "city_count": 21,
+  "channel_count": 5,
+  "active_users": 12228,
+  "churn_users": 37772,
+  "active_rate_pct": 24.46,
+  "churn_rate_pct": 75.54,
+  "paid_users": 39946,
+  "paid_rate_pct": 79.89,
+  "auto_renew_users": 21887,
+  "auto_renew_rate_pct": 43.77,
+  "avg_age": 28.2,
+  "avg_tenure_days": 1183.6,
+  "avg_tenure_months": 38.89,
+  "avg_actual_paid": 263.44,
+  "avg_plan_days": 57.15,
+  "avg_survival_days": 272.8,
+  "subscription_type_counts": {
+    "Monthly Standard": 29311,
+    "Free/Trial": 14258,
+    "Annual VIP": 3169,
+    "Semi-Annual": 2603,
+    "Quarterly/Mid-Term": 659
+  },
+  "channel_counts": {
+    "Channel_9": 25185,
+    "Channel_3": 15712,
+    "Channel_7": 5344,
+    "Channel_4": 3739,
+    "Channel_13": 20
+  },
+  "gender_counts": {
+    "male": 26099,
+    "female": 23901
+  },
+  "top_cities": {
+    "City_13": 9941,
+    "City_5": 8394,
+    "City_4": 5609,
+    "City_15": 4844,
+    "City_22": 4703,
+    "City_6": 2940,
+    "City_1": 2787,
+    "City_14": 2203,
+    "City_12": 1406,
+    "City_9": 1383
+  }
+}

@@ -1,0 +1,398 @@
+"""
+Real WSDM KKBox Big Data 4-Layer ETL Pipeline (ODS -> DWD -> DWS -> ADS) + Distributed ES Sync
+===============================================================================================
+数据源：WSDM 2017 KKBox 真实商业音乐流媒体订阅与流失数据集 (50,000 名清洗去重后的完整画像真实订户)
+核心特性：
+1. 完整 4 层 Hive 数仓：ODS（原始真实接入）-> DWD（去重/清洗/衍生折扣率与日均客单价/价值象限）
+   -> DWS（城市x套餐x渠道轻度汇总）-> ADS（8 张 ORC 应用集市表）
+2. 零 Driver OOM：采用 rdd.mapPartitions 分布式并行批量写入 Elasticsearch，并严格校验 _bulk errors
+3. 显式 Elasticsearch MultiField Mapping：与 Spring Data UserDocument 100% 对齐
+"""
+
+import json
+import os
+import urllib.error
+import urllib.request
+
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import (
+    avg,
+    col,
+    count,
+    countDistinct,
+    lit,
+    max as spark_max,
+    mean,
+    round as spark_round,
+    sum as spark_sum,
+    to_date,
+    when,
+    year,
+)
+
+ES_HOST = os.environ.get("ES_HOST", "http://elasticsearch:9200")
+ES_INDEX = "spotify_users"
+
+# 显式 Mapping：与后端 Spring Data UserDocument (@MultiField text + keyword) 100% 一致
+ES_INDEX_MAPPING = {
+    "settings": {
+        "number_of_shards": 1,
+        "number_of_replicas": 0,
+        "max_result_window": 100000,
+    },
+    "mappings": {
+        "properties": {
+            "user_id": {"type": "keyword"},
+            "msno": {"type": "keyword"},
+            "city": {"type": "text", "fields": {"keyword": {"type": "keyword"}}},
+            "age": {"type": "integer"},
+            "gender": {"type": "text", "fields": {"keyword": {"type": "keyword"}}},
+            "registered_via": {"type": "text", "fields": {"keyword": {"type": "keyword"}}},
+            "signup_date": {"type": "keyword"},
+            "tenure_days": {"type": "integer"},
+            "payment_plan_days": {"type": "integer"},
+            "subscription_type": {"type": "text", "fields": {"keyword": {"type": "keyword"}}},
+            "plan_list_price": {"type": "integer"},
+            "actual_amount_paid": {"type": "integer"},
+            "discount_amount": {"type": "integer"},
+            "is_auto_renew": {"type": "integer"},
+            "is_cancel": {"type": "integer"},
+            "n_prev_churns": {"type": "integer"},
+            "days_between_subs": {"type": "integer"},
+            "survival_days": {"type": "integer"},
+            "is_churn": {"type": "integer"},
+            "subscription_status": {"type": "text", "fields": {"keyword": {"type": "keyword"}}},
+        }
+    },
+}
+
+
+def ensure_es_index_mapping(es_host: str = ES_HOST, index_name: str = ES_INDEX):
+    """在写入前重置并创建规范的 Elasticsearch Mapping，防止动态映射与 Java 实体冲突。"""
+    index_url = f"{es_host}/{index_name}"
+    try:
+        del_req = urllib.request.Request(index_url, method="DELETE")
+        with urllib.request.urlopen(del_req, timeout=15) as resp:
+            print(f"Deleted existing ES index '{index_name}': HTTP {resp.status}")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            print(f"Warning deleting ES index: HTTP {e.code}")
+    except Exception as e:
+        print(f"Warning connecting to ES for delete: {e}")
+
+    data = json.dumps(ES_INDEX_MAPPING).encode("utf-8")
+    req = urllib.request.Request(
+        index_url,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="PUT",
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        print(f"Created ES index '{index_name}' with explicit mapping: HTTP {resp.status}")
+
+
+def _send_es_bulk(es_host: str, index_name: str, payload_lines: list):
+    """提交单批 NDJSON 到 ES _bulk 并严格校验响应体中的 errors 标记。"""
+    if not payload_lines:
+        return 0, 0
+    bulk_url = f"{es_host}/{index_name}/_bulk"
+    payload = ("\n".join(payload_lines) + "\n").encode("utf-8")
+    req = urllib.request.Request(
+        bulk_url,
+        data=payload,
+        headers={"Content-Type": "application/x-ndjson"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as response:
+        body = json.loads(response.read().decode("utf-8"))
+        items = body.get("items", [])
+        if body.get("errors", False):
+            failed = sum(1 for item in items if "error" in item.get("index", {}))
+            return len(items) - failed, failed
+        return len(items), 0
+
+
+def distributed_bulk_index_to_es(df, es_host: str = ES_HOST, index_name: str = ES_INDEX, batch_size: int = 2000):
+    """分布式写入 Elasticsearch：在 Executor 分区内部批量发送 _bulk，杜绝 Driver OOM。"""
+    ensure_es_index_mapping(es_host, index_name)
+
+    def index_partition(rows_iter):
+        payload_lines = []
+        ok_count = 0
+        err_count = 0
+        for row in rows_iter:
+            doc = row.asDict()
+            doc["user_id"] = str(doc["user_id"])
+            action = {"index": {"_index": index_name, "_id": doc["user_id"]}}
+            payload_lines.append(json.dumps(action))
+            payload_lines.append(json.dumps(doc))
+            if len(payload_lines) >= batch_size * 2:
+                ok, err = _send_es_bulk(es_host, index_name, payload_lines)
+                ok_count += ok
+                err_count += err
+                payload_lines = []
+        if payload_lines:
+            ok, err = _send_es_bulk(es_host, index_name, payload_lines)
+            ok_count += ok
+            err_count += err
+        yield (ok_count, err_count)
+
+    stats = df.rdd.mapPartitions(index_partition).collect()
+    total_ok = sum(s[0] for s in stats)
+    total_err = sum(s[1] for s in stats)
+    print(f"Distributed ES bulk indexing finished: succeeded={total_ok}, failed={total_err}")
+
+    try:
+        req = urllib.request.Request(f"{es_host}/{index_name}/_refresh", method="POST")
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            print(f"ES index refresh status: HTTP {resp.status}")
+    except Exception as e:
+        print(f"Warning refreshing ES index: {e}")
+
+
+def main():
+    print("Initializing Spark Session with Hive ORC support (Real KKBox WSDM Dataset)...")
+    spark = (
+        SparkSession.builder.appName("KKBox-Real-4Layer-ETL-Pipeline")
+        .config("hive.metastore.uris", os.environ.get("HIVE_METASTORE_URI", "thrift://hive-metastore:9083"))
+        .config("spark.sql.warehouse.dir", os.environ.get("SPARK_WAREHOUSE_DIR", "hdfs://namenode:9000/user/hive/warehouse"))
+        .config("spark.sql.sources.default", "orc")
+        .enableHiveSupport()
+        .getOrCreate()
+    )
+
+    csv_path = os.environ.get("CSV_PATH", "/app/kkbox_real_user_behavior_50000_rows.csv")
+    if not os.path.exists(csv_path):
+        csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kkbox_real_user_behavior_50000_rows.csv")
+
+    print(f"[ODS] Reading real KKBox CSV from {csv_path}...")
+    raw_df = spark.read.csv(csv_path, header=True, inferSchema=True)
+    raw_count = raw_df.count()
+    print(f"[ODS] Raw row count: {raw_count}")
+
+    spark.sql("CREATE DATABASE IF NOT EXISTS spotify_db")
+    spark.sql("USE spotify_db")
+
+    # 1. ODS Layer (ORC format, non-destructive overwrite)
+    raw_df.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ods_kkbox_user_behavior")
+    print("[ODS] Written spotify_db.ods_kkbox_user_behavior (ORC)")
+
+    # 2. DWD Layer: 去重、异常过滤、财务与在网周期特征衍生、商业价值象限划分
+    print("[DWD] Cleaning, deduplicating, and enriching real KKBox subscriber records...")
+    dwd_df = (
+        raw_df.dropDuplicates(["user_id"])
+        .filter(
+            col("user_id").isNotNull()
+            & col("age").between(16, 65)
+            & (col("tenure_days") >= 1)
+            & (col("payment_plan_days") >= 0)
+            & (col("actual_amount_paid") >= 0)
+        )
+        .withColumn(
+            "age_group",
+            when(col("age") < 20, "< 20")
+            .when((col("age") >= 20) & (col("age") < 30), "20-29")
+            .when((col("age") >= 30) & (col("age") < 40), "30-39")
+            .when((col("age") >= 40) & (col("age") < 50), "40-49")
+            .otherwise("50+"),
+        )
+        .withColumn("signup_year", year(to_date(col("signup_date"), "yyyy-MM-dd")))
+        .withColumn("tenure_months", spark_round(col("tenure_days") / 30.4375, 2))
+        .withColumn(
+            "discount_rate",
+            when(
+                col("plan_list_price") > 0,
+                spark_round(col("discount_amount") / col("plan_list_price"), 4),
+            ).otherwise(lit(0.0)),
+        )
+        .withColumn(
+            "price_per_day",
+            when(
+                col("payment_plan_days") > 0,
+                spark_round(col("actual_amount_paid") / col("payment_plan_days"), 3),
+            ).otherwise(lit(0.0)),
+        )
+        .withColumn("is_paid", when(col("actual_amount_paid") > 0, 1).otherwise(0))
+        .withColumn(
+            "value_zone",
+            when((col("tenure_months") >= 24.0) & (col("is_auto_renew") == 1), "核心忠实自动续费型")
+            .when((col("actual_amount_paid") >= 500), "高客单长周期预付型")
+            .when((col("is_paid") == 1) & (col("is_auto_renew") == 0), "手动付费待转化型")
+            .otherwise("免费体验高流失预警型"),
+        )
+    )
+    dwd_df.cache()
+    dwd_count = dwd_df.count()
+    print(f"[DWD] Cleaned row count: {dwd_count} (filtered {raw_count - dwd_count} invalid/duplicate rows)")
+    dwd_df.write.mode("overwrite").format("orc").saveAsTable("spotify_db.dwd_kkbox_user_behavior")
+
+    # 3. DWS Layer: 轻度汇总宽表（保留可加性中间量 sum_* 供 ADS 层精准上卷，避免“平均值的平均”失真）
+    print("[DWS] Computing spotify_db.dws_user_behavior_summary...")
+    dws_df = dwd_df.groupBy("city", "subscription_type", "registered_via").agg(
+        count("user_id").alias("user_count"),
+        spark_sum(when(col("is_churn") == 0, 1).otherwise(0)).alias("active_users"),
+        spark_sum("is_paid").alias("paid_users"),
+        spark_sum("is_auto_renew").alias("auto_renew_users"),
+        spark_sum("is_churn").alias("churn_users"),
+        spark_sum("age").alias("sum_age"),
+        spark_sum("tenure_months").alias("sum_tenure_months"),
+        spark_max("tenure_months").alias("max_tenure_months"),
+        spark_sum("actual_amount_paid").alias("sum_actual_paid"),
+        spark_sum("payment_plan_days").alias("sum_plan_days"),
+        spark_sum("survival_days").alias("sum_survival_days"),
+        spark_round(avg("age"), 2).alias("avg_age"),
+        spark_round(avg("tenure_months"), 2).alias("avg_tenure_months"),
+        spark_round(avg("actual_amount_paid"), 2).alias("avg_actual_paid"),
+        spark_round(avg("payment_plan_days"), 2).alias("avg_plan_days"),
+        spark_round(avg("discount_rate"), 4).alias("avg_discount_rate"),
+        spark_round(avg("survival_days"), 2).alias("avg_survival_days"),
+    ).cache()
+    dws_df.write.mode("overwrite").format("orc").saveAsTable("spotify_db.dws_user_behavior_summary")
+
+    # 4. ADS Layer (8 ORC Mart Tables)
+    # 其中 5 张核心汇总集市直接从 DWS 轻度汇总层上卷 (Roll-up)，实现真正的分层复用；
+    # 其余 3 张因包含更细粒度维度 (age_group/gender, price_bucket, signup_year) 从 DWD 聚合。
+    print("[ADS] Computing ads_overview_kpi (rolled up from DWS)...")
+    ads_kpi = dws_df.agg(
+        spark_sum("user_count").alias("total_users"),
+        countDistinct("city").alias("city_count"),
+        spark_sum("active_users").alias("active_users"),
+        spark_round(spark_sum("active_users") * 100.0 / spark_sum("user_count"), 2).alias("active_rate"),
+        spark_sum("paid_users").alias("paid_users"),
+        spark_round(spark_sum("paid_users") * 100.0 / spark_sum("user_count"), 2).alias("paid_rate"),
+        spark_sum("auto_renew_users").alias("auto_renew_users"),
+        spark_round(spark_sum("auto_renew_users") * 100.0 / spark_sum("user_count"), 2).alias("auto_renew_rate"),
+        spark_round(spark_sum("sum_age") / spark_sum("user_count"), 2).alias("avg_age"),
+        spark_round(spark_sum("sum_tenure_months") / spark_sum("user_count"), 2).alias("avg_tenure_months"),
+        spark_round(spark_max("max_tenure_months"), 2).alias("max_tenure_months"),
+        spark_round(spark_sum("sum_actual_paid") / spark_sum("user_count"), 2).alias("avg_actual_paid"),
+        spark_round(spark_sum("sum_plan_days") / spark_sum("user_count"), 2).alias("avg_plan_days"),
+        spark_round(spark_sum("sum_survival_days") / spark_sum("user_count"), 2).alias("avg_survival_days"),
+        spark_sum("churn_users").alias("churn_users"),
+        spark_round(spark_sum("churn_users") * 100.0 / spark_sum("user_count"), 2).alias("churn_rate"),
+    )
+    ads_kpi.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_overview_kpi")
+
+    print("[ADS] Computing ads_demographics (from DWD: requires age_group & gender)...")
+    ads_demo = dwd_df.groupBy("city", "age_group", "gender").agg(
+        count("user_id").alias("user_count"),
+        spark_sum("is_paid").alias("paid_user_count"),
+        spark_sum("is_auto_renew").alias("auto_renew_count"),
+    )
+    ads_demo.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_demographics")
+
+    print("[ADS] Computing ads_subscription_trends (rolled up from DWS)...")
+    ads_sub = dws_df.groupBy("subscription_type").agg(
+        spark_sum("user_count").alias("user_count"),
+        spark_round(spark_sum("sum_tenure_months") / spark_sum("user_count"), 2).alias("avg_tenure_months"),
+        spark_round(spark_sum("sum_actual_paid") / spark_sum("user_count"), 2).alias("avg_actual_paid"),
+        spark_round(spark_sum("sum_plan_days") / spark_sum("user_count"), 2).alias("avg_plan_days"),
+        spark_round(spark_sum("auto_renew_users") * 100.0 / spark_sum("user_count"), 2).alias("auto_renew_rate"),
+        spark_round(spark_sum("churn_users") * 100.0 / spark_sum("user_count"), 2).alias("churn_rate"),
+        spark_round(spark_sum("sum_survival_days") / spark_sum("user_count"), 2).alias("avg_survival_days"),
+    )
+    ads_sub.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_subscription_trends")
+
+    print("[ADS] Computing ads_channel_behavior (rolled up from DWS)...")
+    ads_channel = dws_df.groupBy("registered_via").agg(
+        spark_sum("user_count").alias("user_count"),
+        spark_round(spark_sum("sum_tenure_months") / spark_sum("user_count"), 2).alias("avg_tenure_months"),
+        spark_round(spark_sum("sum_actual_paid") / spark_sum("user_count"), 2).alias("avg_actual_paid"),
+        spark_round(spark_sum("auto_renew_users") * 100.0 / spark_sum("user_count"), 2).alias("auto_renew_rate"),
+        spark_round(spark_sum("churn_users") * 100.0 / spark_sum("user_count"), 2).alias("churn_rate"),
+        spark_round(spark_sum("sum_survival_days") / spark_sum("user_count"), 2).alias("avg_survival_days"),
+    )
+    ads_channel.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_channel_behavior")
+
+    print("[ADS] Computing ads_city_distribution (rolled up from DWS)...")
+    ads_city = dws_df.groupBy("city").agg(
+        spark_sum("user_count").alias("user_count"),
+        spark_round(spark_sum("sum_actual_paid") / spark_sum("user_count"), 2).alias("avg_actual_paid"),
+        spark_round(spark_sum("sum_tenure_months") / spark_sum("user_count"), 2).alias("avg_tenure_months"),
+        spark_round(spark_sum("auto_renew_users") * 100.0 / spark_sum("user_count"), 2).alias("auto_renew_rate"),
+        spark_round(spark_sum("churn_users") * 100.0 / spark_sum("user_count"), 2).alias("churn_rate"),
+    )
+    ads_city.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_city_distribution")
+
+    print("[ADS] Computing ads_payment_pricing (from DWD: requires price_bucket)...")
+    price_tiers = (
+        dwd_df.withColumn(
+            "price_bucket",
+            when(col("actual_amount_paid") == 0, "0元免费/体验")
+            .when(col("actual_amount_paid") <= 100, "1-100元优惠月卡")
+            .when(col("actual_amount_paid") <= 160, "101-160元标准月卡")
+            .when(col("actual_amount_paid") <= 500, "161-500元季卡/进阶")
+            .when(col("actual_amount_paid") <= 1000, "501-1000元半年卡")
+            .otherwise("1000元以上年卡VIP"),
+        )
+        .groupBy("price_bucket")
+        .agg(
+            count("user_id").alias("user_count"),
+            spark_round(mean("actual_amount_paid"), 2).alias("avg_actual_paid"),
+            spark_round(mean(col("is_churn") * 100.0), 2).alias("churn_rate"),
+        )
+        .withColumn("bucket_type", lit("price_tier"))
+        .select("price_bucket", "bucket_type", "user_count", "avg_actual_paid", "churn_rate")
+    )
+    discount_tiers = (
+        dwd_df.withColumn(
+            "price_bucket",
+            when(col("discount_amount") <= 0, "无折扣原价订阅")
+            .when(col("discount_rate") < 0.3, "小额折扣 (<30%)")
+            .when(col("discount_rate") < 1.0, "深度促销 (30%-99%)")
+            .otherwise("全额免单/活动赠卡"),
+        )
+        .groupBy("price_bucket")
+        .agg(
+            count("user_id").alias("user_count"),
+            spark_round(mean("actual_amount_paid"), 2).alias("avg_actual_paid"),
+            spark_round(mean(col("is_churn") * 100.0), 2).alias("churn_rate"),
+        )
+        .withColumn("bucket_type", lit("discount_tier"))
+        .select("price_bucket", "bucket_type", "user_count", "avg_actual_paid", "churn_rate")
+    )
+    ads_pricing = price_tiers.union(discount_tiers)
+    ads_pricing.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_payment_pricing")
+
+    print("[ADS] Computing ads_renewal_churn (rolled up from DWS)...")
+    ads_rc = dws_df.groupBy("city", "subscription_type").agg(
+        spark_sum("user_count").alias("total_users"),
+        spark_sum("paid_users").alias("paid_users"),
+        spark_sum("auto_renew_users").alias("auto_renew_users"),
+        spark_sum("churn_users").alias("churn_users"),
+    )
+    ads_rc.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_renewal_churn")
+    dws_df.unpersist()
+
+    print("[ADS] Computing ads_signup_cohort...")
+    ads_cohort = (
+        dwd_df.filter(col("signup_year").isNotNull())
+        .groupBy("signup_year")
+        .agg(
+            count("user_id").alias("user_count"),
+            spark_round(mean(col("is_paid") * 100.0), 2).alias("paid_rate"),
+            spark_round(mean(col("is_auto_renew") * 100.0), 2).alias("auto_renew_rate"),
+            spark_round(mean(col("is_churn") * 100.0), 2).alias("churn_rate"),
+            spark_round(mean("actual_amount_paid"), 2).alias("avg_actual_paid"),
+        )
+        .orderBy("signup_year")
+    )
+    ads_cohort.write.mode("overwrite").format("orc").saveAsTable("spotify_db.ads_signup_cohort")
+
+    # 5. Distributed sync of cleaned DWD detail rows (canonical 20 columns) to Elasticsearch
+    es_cols = [
+        "user_id", "msno", "city", "age", "gender", "registered_via", "signup_date",
+        "tenure_days", "payment_plan_days", "subscription_type", "plan_list_price",
+        "actual_amount_paid", "discount_amount", "is_auto_renew", "is_cancel",
+        "n_prev_churns", "days_between_subs", "survival_days", "is_churn", "subscription_status",
+    ]
+    print("[ES] Starting distributed mapPartitions bulk indexing to Elasticsearch...")
+    distributed_bulk_index_to_es(dwd_df.select(*es_cols))
+
+    dwd_df.unpersist()
+    print("All 4-layer KKBox Spark ETL operations and distributed ES indexing complete!")
+    spark.stop()
+
+
+if __name__ == "__main__":
+    main()

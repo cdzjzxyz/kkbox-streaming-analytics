@@ -1,0 +1,50 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: spotify-analysis-backend
+
+  # 支持上传 50,000 行 CSV (~6MB) 及更大批量数据集
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+  # Hive Datasource Configuration
+  datasource:
+    url: ${HIVE_JDBC_URL:jdbc:hive2://localhost:10009/spotify_db}
+    driver-class-name: org.apache.hive.jdbc.HiveDriver
+    username: ${HIVE_USERNAME:root}
+    password: ${HIVE_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
+      idle-timeout: 30000
+      connection-timeout: 5000
+      initialization-fail-timeout: -1
+
+  # Elasticsearch Configuration
+  elasticsearch:
+    uris: ${ES_URIS:localhost:9200}
+    connection-timeout: 5s
+    socket-timeout: 30s
+
+# Machine Learning FastAPI Service endpoint
+ml-service:
+  url: ${ML_SERVICE_URL:http://localhost:5000}
+  connect-timeout-ms: 5000
+  read-timeout-ms: 15000
+
+# DeepSeek LLM API Configuration (通过环境变量 DEEPSEEK_API_KEY 注入，严禁硬编码)
+deepseek:
+  api-url: ${DEEPSEEK_API_URL:https://api.deepseek.com/chat/completions}
+  api-key: ${DEEPSEEK_API_KEY:}
+  model: ${DEEPSEEK_MODEL:deepseek-chat}
+
+# Auth & JWT Configuration
+auth:
+  jwt-secret: ${JWT_SECRET:SpotifyBigDataThesis2026HmacSha256SecretKey!}
+  jwt-expiration-ms: 86400000
+  admin-username: ${ADMIN_USERNAME:admin}
+  admin-password: ${ADMIN_PASSWORD:admin123}

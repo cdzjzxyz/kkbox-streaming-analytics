@@ -1,0 +1,40 @@
+# Large raw / legacy datasets (document download steps in README)
+data/*.parquet
+*.parquet
+*.csv.bak
+*.bak*
+spotify_user_behavior_realistic_50000_rows.csv
+
+# Personal thesis / defense docs
+*.docx
+*.pptx
+*.pdf
+~$*
+
+# Java / Maven build artifacts
+backend/target/
+*.class
+*.jar
+*.war
+
+# Node / Frontend build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Python caches & virtual environments
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets & local configs
+.env
+.env.local
+*.log
+
+# IDE & OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

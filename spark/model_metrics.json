@@ -1,0 +1,390 @@
+{
+  "generated_at": "2026-12-25 19:19:09",
+  "dataset_source": "WSDM 2017 KKBox Churn Prediction Challenge (Kvamme et al., JMLR 2019 / pycox)",
+  "raw_commercial_rows": 1786358,
+  "dataset_rows": 50000,
+  "churn_test_rows": 10000,
+  "paid_subscriber_rows": 39946,
+  "auto_renew_rows": 21887,
+  "leakage_guard": "按唯一订户 msno 去重并剔除目标泄露 (Target Leakage) 特征：流失模型剔除 survival_days、is_cancel、subscription_status 及 n_prev_churns/days_between_subs，并增加按 signup_date 排序的 80/20 时间外 (OOT) 泛化验证；自动续费模型剔除结账后套餐 SKU 字段。",
+  "churn_model": {
+    "task_name": "商业订阅流失预警 (Real KKBox Churn)",
+    "selected": {
+      "model_name": "Random Forest",
+      "decision_threshold": 0.4695,
+      "accuracy": 0.7943,
+      "precision": 0.8093,
+      "recall": 0.9521,
+      "f1_score": 0.8749,
+      "roc_auc": 0.8021,
+      "pr_auc": 0.9249,
+      "cv_roc_auc": 0.8006,
+      "train_seconds": 1.1,
+      "confusion_matrix": {
+        "tn": 751,
+        "fp": 1695,
+        "fn": 362,
+        "tp": 7192
+      }
+    },
+    "oot_validation": {
+      "train_date_range": "2004-05-01 ~ 2016-12-28",
+      "oot_date_range": "2016-12-28 ~ 2017-03-30",
+      "oot_rows": 10000,
+      "oot_roc_auc": 0.7481,
+      "oot_pr_auc": 0.8376,
+      "oot_f1": 0.7804,
+      "oot_accuracy": 0.7082
+    },
+    "comparison": [
+      {
+        "model_name": "Logistic Regression (Baseline)",
+        "decision_threshold": 0.5797,
+        "accuracy": 0.7837,
+        "precision": 0.8082,
+        "recall": 0.9358,
+        "f1_score": 0.8673,
+        "roc_auc": 0.7776,
+        "pr_auc": 0.9088,
+        "cv_roc_auc": 0.7792,
+        "train_seconds": 0.29,
+        "confusion_matrix": {
+          "tn": 768,
+          "fp": 1678,
+          "fn": 485,
+          "tp": 7069
+        }
+      },
+      {
+        "model_name": "Random Forest",
+        "decision_threshold": 0.4695,
+        "accuracy": 0.7943,
+        "precision": 0.8093,
+        "recall": 0.9521,
+        "f1_score": 0.8749,
+        "roc_auc": 0.8021,
+        "pr_auc": 0.9249,
+        "cv_roc_auc": 0.8006,
+        "train_seconds": 1.1,
+        "confusion_matrix": {
+          "tn": 751,
+          "fp": 1695,
+          "fn": 362,
+          "tp": 7192
+        }
+      },
+      {
+        "model_name": "Gradient Boosting (GBDT)",
+        "decision_threshold": 0.4197,
+        "accuracy": 0.7897,
+        "precision": 0.7983,
+        "recall": 0.9656,
+        "f1_score": 0.874,
+        "roc_auc": 0.8017,
+        "pr_auc": 0.9251,
+        "cv_roc_auc": 0.7994,
+        "train_seconds": 13.11,
+        "confusion_matrix": {
+          "tn": 603,
+          "fp": 1843,
+          "fn": 260,
+          "tp": 7294
+        }
+      }
+    ],
+    "feature_importances": [
+      {
+        "feature": "is_auto_renew",
+        "name": "自动续费开关 (Auto-Renew)",
+        "importance": 0.4043
+      },
+      {
+        "feature": "registered_via",
+        "name": "注册获客渠道 (Channel)",
+        "importance": 0.1292
+      },
+      {
+        "feature": "tenure_months",
+        "name": "账号在网时长 (Tenure Months)",
+        "importance": 0.0996
+      },
+      {
+        "feature": "plan_list_price",
+        "name": "套餐标价金额 (List Price)",
+        "importance": 0.079
+      },
+      {
+        "feature": "subscription_type",
+        "name": "套餐层级类型 (Plan Tier)",
+        "importance": 0.0781
+      },
+      {
+        "feature": "payment_plan_days",
+        "name": "订阅套餐周期 (Plan Days)",
+        "importance": 0.0637
+      },
+      {
+        "feature": "price_per_day",
+        "name": "日均订阅单价 (Price/Day)",
+        "importance": 0.0595
+      },
+      {
+        "feature": "actual_amount_paid",
+        "name": "实付订阅金额 (Actual Paid)",
+        "importance": 0.0425
+      },
+      {
+        "feature": "city",
+        "name": "所在城市区域 (City)",
+        "importance": 0.024
+      },
+      {
+        "feature": "age",
+        "name": "用户年龄属性 (Age)",
+        "importance": 0.0153
+      },
+      {
+        "feature": "discount_amount",
+        "name": "优惠折扣金额 (Discount)",
+        "importance": 0.0028
+      },
+      {
+        "feature": "discount_rate",
+        "name": "促销折扣比例 (Discount Rate)",
+        "importance": 0.0015
+      },
+      {
+        "feature": "gender",
+        "name": "用户性别属性 (Gender)",
+        "importance": 0.0006
+      }
+    ],
+    "features": [
+      "age",
+      "tenure_months",
+      "payment_plan_days",
+      "plan_list_price",
+      "actual_amount_paid",
+      "discount_amount",
+      "discount_rate",
+      "price_per_day",
+      "is_auto_renew",
+      "city",
+      "gender",
+      "registered_via",
+      "subscription_type"
+    ]
+  },
+  "conversion_model": {
+    "task_name": "自动续费签约意愿预测 (Auto-Renew Adoption)",
+    "selected": {
+      "model_name": "Gradient Boosting (GBDT)",
+      "decision_threshold": 0.3541,
+      "accuracy": 0.6945,
+      "precision": 0.6096,
+      "recall": 0.8401,
+      "f1_score": 0.7065,
+      "roc_auc": 0.7921,
+      "pr_auc": 0.7554,
+      "cv_roc_auc": 0.7863,
+      "train_seconds": 10.28,
+      "confusion_matrix": {
+        "tn": 3268,
+        "fp": 2355,
+        "fn": 700,
+        "tp": 3677
+      }
+    },
+    "comparison": [
+      {
+        "model_name": "Logistic Regression (Balanced)",
+        "decision_threshold": 0.3361,
+        "accuracy": 0.6125,
+        "precision": 0.534,
+        "recall": 0.8999,
+        "f1_score": 0.6703,
+        "roc_auc": 0.7583,
+        "pr_auc": 0.7127,
+        "cv_roc_auc": 0.752,
+        "train_seconds": 0.21,
+        "confusion_matrix": {
+          "tn": 2186,
+          "fp": 3437,
+          "fn": 438,
+          "tp": 3939
+        }
+      },
+      {
+        "model_name": "Random Forest (Balanced)",
+        "decision_threshold": 0.4056,
+        "accuracy": 0.6845,
+        "precision": 0.5981,
+        "recall": 0.8508,
+        "f1_score": 0.7024,
+        "roc_auc": 0.7902,
+        "pr_auc": 0.7543,
+        "cv_roc_auc": 0.7849,
+        "train_seconds": 1.11,
+        "confusion_matrix": {
+          "tn": 3121,
+          "fp": 2502,
+          "fn": 653,
+          "tp": 3724
+        }
+      },
+      {
+        "model_name": "Gradient Boosting (GBDT)",
+        "decision_threshold": 0.3541,
+        "accuracy": 0.6945,
+        "precision": 0.6096,
+        "recall": 0.8401,
+        "f1_score": 0.7065,
+        "roc_auc": 0.7921,
+        "pr_auc": 0.7554,
+        "cv_roc_auc": 0.7863,
+        "train_seconds": 10.28,
+        "confusion_matrix": {
+          "tn": 3268,
+          "fp": 2355,
+          "fn": 700,
+          "tp": 3677
+        }
+      }
+    ],
+    "feature_importances": [
+      {
+        "feature": "registered_via",
+        "name": "注册获客渠道 (Channel)",
+        "importance": 0.5293
+      },
+      {
+        "feature": "age",
+        "name": "用户年龄属性 (Age)",
+        "importance": 0.2183
+      },
+      {
+        "feature": "tenure_months",
+        "name": "账号在网时长 (Tenure Months)",
+        "importance": 0.1404
+      },
+      {
+        "feature": "city",
+        "name": "所在城市区域 (City)",
+        "importance": 0.1076
+      },
+      {
+        "feature": "gender",
+        "name": "用户性别属性 (Gender)",
+        "importance": 0.0044
+      }
+    ],
+    "features": [
+      "age",
+      "tenure_months",
+      "city",
+      "gender",
+      "registered_via"
+    ]
+  },
+  "clustering_model": {
+    "k": 4,
+    "features": [
+      "tenure_months",
+      "actual_amount_paid",
+      "payment_plan_days",
+      "is_auto_renew"
+    ],
+    "silhouette_score": 0.5563,
+    "k_evaluation": [
+      {
+        "k": 2,
+        "inertia": 113591.55,
+        "silhouette_score": 0.5918
+      },
+      {
+        "k": 3,
+        "inertia": 66476.51,
+        "silhouette_score": 0.5156
+      },
+      {
+        "k": 4,
+        "inertia": 44431.39,
+        "silhouette_score": 0.5563
+      },
+      {
+        "k": 5,
+        "inertia": 31987.78,
+        "silhouette_score": 0.5811
+      },
+      {
+        "k": 6,
+        "inertia": 21789.4,
+        "silhouette_score": 0.6109
+      }
+    ],
+    "clusters": [
+      {
+        "cluster_id": 0,
+        "cluster_name": "年卡/长周期大额预付群 (Long-Term High-ARPU)",
+        "short_name": "长周期大额预付群",
+        "description": "单次实付金额与订阅周期显著高于全盘均值，以半年卡/年卡一次性预付为主，需在到期前 30 天提前触发续费礼遇。",
+        "user_count": 5174,
+        "real_churn_rate": 82.51,
+        "centroid": {
+          "tenure_months": 42.17,
+          "actual_amount_paid": 1425.12,
+          "payment_plan_days": 319.9,
+          "is_auto_renew": 0.0
+        }
+      },
+      {
+        "cluster_id": 1,
+        "cluster_name": "月付自动续费中坚群 (Auto-Renew Core)",
+        "short_name": "月付自动续费中坚群",
+        "description": "已稳定开通月度自动续费扣款，全盘真实流失率最低，是平台最稳健的经常性订阅收入 (MRR) 基本盘。",
+        "user_count": 15385,
+        "real_churn_rate": 56.0,
+        "centroid": {
+          "tenure_months": 24.1,
+          "actual_amount_paid": 138.79,
+          "payment_plan_days": 27.87,
+          "is_auto_renew": 1.0
+        }
+      },
+      {
+        "cluster_id": 2,
+        "cluster_name": "短周期手动付费易流失群 (Manual Short-Cycle At-Risk)",
+        "short_name": "短周期手动易流失群",
+        "description": "以短期体验或手动月付为主且未开启自动续费，真实流失率居全盘首位，是自动续费签约转化与挽留的首要目标池。",
+        "user_count": 19730,
+        "real_churn_rate": 86.63,
+        "centroid": {
+          "tenure_months": 20.15,
+          "actual_amount_paid": 119.11,
+          "payment_plan_days": 27.99,
+          "is_auto_renew": -0.0
+        }
+      },
+      {
+        "cluster_id": 3,
+        "cluster_name": "资历深厚老牌订户群 (Legacy Long-Tenure)",
+        "short_name": "资历深厚老牌订户群",
+        "description": "平均在网时长超过 7 年，属于平台早期积累的资深音乐订户，适合通过专属老客回馈与无损权益维系长期留存。",
+        "user_count": 9711,
+        "real_churn_rate": 80.27,
+        "centroid": {
+          "tenure_months": 98.6,
+          "actual_amount_paid": 135.22,
+          "payment_plan_days": 22.81,
+          "is_auto_renew": 0.6685
+        }
+      }
+    ],
+    "cluster_names_map": {
+      "0": "年卡/长周期大额预付群 (Long-Term High-ARPU)",
+      "3": "资历深厚老牌订户群 (Legacy Long-Tenure)",
+      "1": "月付自动续费中坚群 (Auto-Renew Core)",
+      "2": "短周期手动付费易流失群 (Manual Short-Cycle At-Risk)"
+    }
+  }
+}

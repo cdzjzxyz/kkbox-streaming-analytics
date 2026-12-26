@@ -1,0 +1,130 @@
+# KKBox Pulse：音乐流媒体用户行为分析与流失预测平台
+
+全栈大数据与 AI 分析平台：基于真实 **WSDM 2017 KKBox** 商业订阅数据集，打通 **Hadoop / Hive 4 层数仓（ODS → DWD → DWS → ADS 上卷复用）+ Spark 分布式 ETL + 防目标泄露机器学习（含 OOT 时间切分验证与局部边际归因）+ Elasticsearch 毫秒检索 + FastAPI Function Calling / SSE 流式智能体 + Spring Boot 业务安全网关 + Vue 3 Obsidian Minimal 前端工作台**。
+
+---
+
+## 1. 真实商业数据源与防目标泄露
+
+- **数据集来源**：WSDM 2017 KKBox Churn Prediction Challenge 官方商业订阅数据集（Kvamme et al., *JMLR* 2019 / `pytorch-survival/kkbox`）。
+- **清洗与抽样流水线**（运行 `python spark/prepare_kkbox_real_dataset.py` 可完整复现）：
+  - 原始 Parquet（`data/kkbox_wsdm_real.parquet`）：**1,786,358** 条商业订阅记录，覆盖 **1,582,202** 名唯一订户 (`msno`)。
+  - 清洗去重（过滤异常年龄、缺失城市/渠道/在网时长与未知性别，保留唯一 `msno` 最新周期）：**753,657** 条有效记录 → **613,684** 名完整画像订户。
+  - 分层抽样标准数据集（`spark/kkbox_real_user_behavior_50000_rows.csv`）：**50,000** 名真实订户、20 个真实字段（21 个城市区、5 大注册渠道、5 级订阅套餐与 NTD 实付/折扣金额）。
+- **防目标泄露（Target Leakage）与时间外验证（OOT）**：
+  - **流失预警模型**：按唯一订户 `msno` 去重，剔除生存目标时长 `survival_days`（`r = -0.5567`）、主动退订标记 `is_cancel`、状态标签及历史绑定字段，仅使用 13 维事前可观测商业特征；补充按 `signup_date` 排序的 **80/20 Out-of-Time（OOT）** 跨时间泛化验证。
+  - **自动续费预测模型**：剔除结账后账单 SKU 字段，仅保留结账前人口画像、在网时长与获客渠道。
+
+> 注：原始 105MB Parquet 文件已通过 `.gitignore` 排除，如需从原始数据重新抽样可放入 `data/` 目录运行 `prepare_kkbox_real_dataset.py`；仓库保留 50,000 行标准抽样 CSV 供开箱运行。
+
+---
+
+## 2. 系统总体架构
+
+```text
+WSDM 2017 KKBox 原始商业 Parquet (1,786,358 条真实订阅记录)
+        │  spark/prepare_kkbox_real_dataset.py (清洗 / expm1 无损反变换 / 分层抽样)
+        ▼
+50,000 名完整画像真实订户数据集 (spark/kkbox_real_user_behavior_50000_rows.csv)
+        │
+        ▼
+[Spark 3.1 4 层数仓 ETL] (spark/spark_etl_process.py)
+  ├─ Hive ODS (ods_kkbox_user_behavior, ORC)
+  ├─ Hive DWD (去重 / 异常过滤 / 折扣率 / 日均客单价 / 价值象限衍生, ORC)
+  ├─ Hive DWS (城市×套餐×渠道轻度汇总宽表，保留可加性 sum_* 中间量, ORC)
+  ├─ Hive ADS (8 张大盘集市表，其中 5 张核心集市基于 DWS 上卷聚合, ORC)
+  └─ Elasticsearch 分布式 mapPartitions 批量写入 (显式 MultiField Mapping + errors 校验)
+        │
+        ├──► [ML 推理与 AI Agent 服务 (:5000)] (spark/ml_service.py + ai_agent.py)
+        │      ├─ Task 1 商业流失预警 (LR 基线 AUC=0.7776 → 优选模型 AUC=0.8021, PR-AUC=0.9249, F1=87.49% | OOT AUC=0.7481)
+        │      ├─ Task 2 自动续费签约预测 (GBDT AUC=0.7921 | Spark GBT AUC=0.7892)
+        │      ├─ Task 3 K-Means 价值分群 (K=4, Silhouette=0.5563 | Spark=0.6854)
+        │      ├─ 单样本局部边际归因 (Interventional Marginal Attribution)
+        │      └─ DeepInsight Agent：Function Calling 3 工具 + 3 轮熔断 + SSE 流式 + ES 分布式聚合优先（CSV 自动兜底）
+        │
+        └──► [Spring Boot 2.7 业务与安全网关 (:8088)]
+               ├─ HS256 JWT 鉴权 + RBAC 拦截 + PBKDF2-HMAC-SHA256 随机盐密码哈希
+               ├─ HiveServer2 JDBC 查询 + Spring Cache + 全 8 个大盘接口 ES 无感降级
+               ├─ Elasticsearch 多维检索 + Percentiles 真实分位 + CSV 导入导出
+               └─ AI 代理网关（透传 FastAPI SSE 流式输出，未配 API Key 自动离线工具路由降级）
+                      │
+                      ▼
+               [Vue 3 + ECharts 5 Obsidian Minimal 工作台 (:3000)]（详见 DESIGN.md）
+```
+
+---
+
+## 3. 项目目录结构
+
+```plaintext
+.
+├── backend/                     # Spring Boot 2.7 业务网关（JWT、ES/Hive 查询、JUnit 单测）
+├── frontend/                    # Vue 3 + Vite + ECharts 5 前端（Obsidian Minimal 风格）
+├── spark/
+│   ├── prepare_kkbox_real_dataset.py  # 原始 Parquet 清洗与 50,000 行分层抽样
+│   ├── spark_etl_process.py           # Spark 4 层数仓 ETL 与 ES 分布式写入
+│   ├── spark_ml_train.py              # 防泄露模型训练、基线对比与 OOT 评估
+│   ├── pyspark_mllib_train.py         # PySpark MLlib 分布式训练基准对比
+│   ├── ml_service.py                  # FastAPI 模型推理与局部归因服务 (:5000)
+│   ├── ai_agent.py                    # DeepInsight Function Calling + SSE Agent（ES 聚合优先）
+│   └── tests/test_ml_and_agent.py     # pytest 自动化测试（4 项核心用例）
+├── docker/                      # Hadoop / Hive / Spark / Elasticsearch / ML 容器编排
+├── .github/workflows/ci.yml     # GitHub Actions CI（Maven JUnit + pytest + Vite Build）
+├── .env.example                 # 环境变量模板（ES/Hive/JWT/DeepSeek）
+└── DESIGN.md                    # 前端视觉令牌与三端响应式布局规范
+```
+
+---
+
+## 4. 快速启动与复现
+
+### (1) 环境变量配置
+参考 [.env.example](.env.example) 配置可选环境变量（未配置 `DEEPSEEK_API_KEY` 时 AI 助手自动降级为本地真实数据工具路由）：
+```powershell
+copy .env.example .env
+```
+
+### (2) 启动大数据基础设施并执行 Spark 4 层 ETL
+```bash
+cd docker
+docker compose up -d --build
+docker exec -it spotify-spark-master /spark/bin/spark-submit --master spark://spark-master:7077 /app/spark_etl_process.py
+```
+> 若仅快速本地验证检索与推理，也可直接运行 `python spark/load_kkbox_to_es.py` 将 50,000 条真实订户灌入 Elasticsearch。
+
+### (3) 启动 Python ML & AI 服务 (:5000)
+```bash
+cd spark
+pip install -r requirements.txt
+python -m uvicorn ml_service:app --host 127.0.0.1 --port 5000
+```
+
+### (4) 启动 Spring Boot 后端 (:8088) 与 Vue 3 前端 (:3000)
+```bash
+cd backend
+mvn spring-boot:run
+```
+```bash
+cd frontend
+npm install
+npm run dev
+```
+- 浏览器访问：**http://127.0.0.1:3000/**
+- 管理员演示账号：`admin` / `admin123`（可通过 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 环境变量覆盖）
+- 真实订户画像演示账号：任意数字 ID（`1` ~ `50000`），默认演示密码 `123456`
+
+---
+
+## 5. 自动化测试与 CI
+
+```bash
+# Java 鉴权与 AI 解析单测（3/3 通过）
+cd backend && mvn test
+
+# Python ML 推理、局部归因与 Agent ES 聚合工具测试（4/4 通过）
+cd spark && pytest -v
+
+# 前端生产构建验证
+cd frontend && npm run build
+```
+仓库已配置 [.github/workflows/ci.yml](.github/workflows/ci.yml)，Push / PR 时自动执行后端 JUnit、Python pytest 与前端 Vite 构建检查。

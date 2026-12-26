@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-11-24 22:56:09",
+  "dataset_source": "WSDM 2017 KKBox Churn Prediction Challenge (50,000 Real Subscribers)",
+  "spark_version": "3.5.0",
+  "master": "local[*]",
+  "churn_comparison": [
+    {
+      "engine": "PySpark MLlib",
+      "model_name": "Spark MLlib LogisticRegression",
+      "accuracy": 0.7907,
+      "precision": 0.8069,
+      "recall": 0.9527,
+      "f1_score": 0.8738,
+      "roc_auc": 0.7724,
+      "train_seconds": 7.88
+    },
+    {
+      "engine": "PySpark MLlib",
+      "model_name": "Spark MLlib RandomForest",
+      "accuracy": 0.7955,
+      "precision": 0.8105,
+      "recall": 0.954,
+      "f1_score": 0.8764,
+      "roc_auc": 0.7941,
+      "train_seconds": 7.11
+    },
+    {
+      "engine": "PySpark MLlib",
+      "model_name": "Spark MLlib GBTClassifier",
+      "accuracy": 0.7981,
+      "precision": 0.8179,
+      "recall": 0.9447,
+      "f1_score": 0.8767,
+      "roc_auc": 0.796,
+      "train_seconds": 14.27
+    }
+  ],
+  "conversion_gbt": {
+    "engine": "PySpark MLlib",
+    "model_name": "Spark MLlib GBTClassifier (Auto-Renew)",
+    "accuracy": 0.7094,
+    "precision": 0.6745,
+    "recall": 0.6497,
+    "f1_score": 0.6619,
+    "roc_auc": 0.7892,
+    "train_seconds": 12.95
+  },
+  "kmeans_evaluation": [
+    {
+      "k": 2,
+      "wssse": 141660.79,
+      "silhouette": 0.4108
+    },
+    {
+      "k": 3,
+      "wssse": 66475.18,
+      "silhouette": 0.6611
+    },
+    {
+      "k": 4,
+      "wssse": 53662.11,
+      "silhouette": 0.6854
+    },
+    {
+      "k": 5,
+      "wssse": 31987.12,
+      "silhouette": 0.7362
+    },
+    {
+      "k": 6,
+      "wssse": 21788.85,
+      "silhouette": 0.7766
+    }
+  ]
+}

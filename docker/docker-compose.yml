@@ -1,0 +1,188 @@
+version: '3.8'
+
+networks:
+  bigdata-net:
+    driver: bridge
+
+services:
+  # Hadoop NameNode
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: spotify-namenode
+    restart: always
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    volumes:
+      - hadoop_namenode:/hadoop/dfs/name
+    environment:
+      - CLUSTER_NAME=spotify-cluster
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+    networks:
+      bigdata-net:
+        aliases:
+          - namenode
+
+  # Hadoop DataNode
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: spotify-datanode
+    restart: always
+    ports:
+      - "9864:9864"
+    volumes:
+      - hadoop_datanode:/hadoop/dfs/data
+    environment:
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+    depends_on:
+      - namenode
+    networks:
+      - bigdata-net
+
+  # Hive Metastore Database (PostgreSQL)
+  metastore-db:
+    image: postgres:13
+    container_name: spotify-metastore-db
+    restart: always
+    environment:
+      - POSTGRES_DB=metastore
+      - POSTGRES_USER=hive
+      - POSTGRES_PASSWORD=hive
+    ports:
+      - "5432:5432"
+    volumes:
+      - metastore_db_data:/var/lib/postgresql/data
+    networks:
+      bigdata-net:
+        aliases:
+          - metastore-db
+
+  # Hive Metastore Service
+  hive-metastore:
+    image: bde2020/hive:2.3.2-postgresql-metastore
+    container_name: spotify-hive-metastore
+    restart: always
+    command: /opt/hive/bin/hive --service metastore
+    volumes:
+      - ./config/hive-site.xml:/opt/hive/conf/hive-site.xml:ro
+    environment:
+      - HIVE_SITE_CONF_javax_jdo_option_ConnectionURL=jdbc:postgresql://metastore-db:5432/metastore
+      - HIVE_SITE_CONF_javax_jdo_option_ConnectionDriverName=org.postgresql.Driver
+      - HIVE_SITE_CONF_javax_jdo_option_ConnectionUserName=hive
+      - HIVE_SITE_CONF_javax_jdo_option_ConnectionPassword=hive
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+      - HIVE_SITE_CONF_hive_server2_enable_doAs=false
+    depends_on:
+      - namenode
+      - metastore-db
+    ports:
+      - "9083:9083"
+    networks:
+      bigdata-net:
+        aliases:
+          - hive-metastore
+
+  # HiveServer2 (Thrift JDBC Server)
+  hiveserver2:
+    image: bde2020/hive:2.3.2-postgresql-metastore
+    container_name: spotify-hiveserver2
+    restart: always
+    command: /opt/hive/bin/hive --service hiveserver2
+    ports:
+      - "10009:10000"
+      - "10002:10002"
+    volumes:
+      - ./config/hive-site.xml:/opt/hive/conf/hive-site.xml:ro
+    environment:
+      - HIVE_SITE_CONF_javax_jdo_option_ConnectionURL=jdbc:postgresql://metastore-db:5432/metastore
+      - HIVE_SITE_CONF_javax_jdo_option_ConnectionDriverName=org.postgresql.Driver
+      - HIVE_SITE_CONF_javax_jdo_option_ConnectionUserName=hive
+      - HIVE_SITE_CONF_javax_jdo_option_ConnectionPassword=hive
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+      - HIVE_SITE_CONF_hive_server2_enable_doAs=false
+    depends_on:
+      - hive-metastore
+    networks:
+      - bigdata-net
+
+  # Spark Master
+  spark-master:
+    image: bde2020/spark-master:3.1.1-hadoop3.2
+    container_name: spotify-spark-master
+    restart: always
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+    volumes:
+      - ../spark:/app
+    environment:
+      - INIT_DAEMON_STEP=false
+    networks:
+      bigdata-net:
+        aliases:
+          - spark-master
+
+  # Spark Worker
+  spark-worker:
+    image: bde2020/spark-worker:3.1.1-hadoop3.2
+    container_name: spotify-spark-worker
+    restart: always
+    ports:
+      - "8081:8081"
+    volumes:
+      - ../spark:/app
+    environment:
+      - SPARK_MASTER=spark://spark-master:7077
+    depends_on:
+      - spark-master
+    networks:
+      - bigdata-net
+
+  # Elasticsearch (Single-node)
+  elasticsearch:
+    image: elasticsearch:7.17.0
+    container_name: spotify-elasticsearch
+    restart: always
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    environment:
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      bigdata-net:
+        aliases:
+          - elasticsearch
+
+  # Pre-built Python ML & AI Agent Microservice (Zero runtime pip install; offline-ready)
+  ml-service:
+    build:
+      context: ..
+      dockerfile: docker/ml-service/Dockerfile
+    container_name: spotify-ml-service
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - DEEPSEEK_API_URL=${DEEPSEEK_API_URL:-https://api.deepseek.com/chat/completions}
+      - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-chat}
+    volumes:
+      - ../spark:/app/spark
+    depends_on:
+      - elasticsearch
+    networks:
+      - bigdata-net
+
+volumes:
+  hadoop_namenode:
+  hadoop_datanode:
+  metastore_db_data:
+  es_data:

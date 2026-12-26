@@ -1,0 +1,341 @@
+/* KKBox Streaming Analytics · Obsidian Minimal Design System */
+
+:root {
+  --bg-canvas: #09090b;
+  --bg-sidebar: #0c0c0e;
+  --bg-surface: #111114;
+  --bg-elevated: #18181b;
+  --bg-hover: #1f1f24;
+
+  /* Backward-compatible semantic aliases for sub-components */
+  --bg-primary: #09090b;
+  --bg-secondary: #09090b;
+  --bg-card: #111114;
+  --bg-card-hover: #16161a;
+  --border-color: rgba(255, 255, 255, 0.07);
+
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --inner-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+
+  --text-primary: #fafafa;
+  --text-prose: #d4d4d8;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --accent-solid: #fafafa;
+  --accent-solid-text: #09090b;
+  --spotify-green: #34d399;
+  --spotify-green-hover: #6ee7b7;
+  --semantic-up: #34d399;
+  --semantic-down: #f87171;
+  --semantic-warn: #f59e0b;
+
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-display);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.13); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 1.5px solid rgba(255, 255, 255, 0.42);
+  outline-offset: 2px;
+}
+
+/* ==================== APP SHELL ==================== */
+.app-container {
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  background: var(--bg-canvas);
+}
+
+.obsidian-shell {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+  transition: grid-template-columns 0.18s ease-out;
+}
+.obsidian-shell.sidebar-collapsed {
+  grid-template-columns: 0px minmax(0, 1fr);
+}
+.obsidian-shell.sidebar-collapsed .obsidian-sidebar {
+  opacity: 0;
+  pointer-events: none;
+  padding-left: 0;
+  padding-right: 0;
+  border-right-color: transparent;
+}
+
+.obsidian-sidebar {
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px 14px;
+  gap: 18px;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.obsidian-main {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(680px 240px at 50% 0%, rgba(255, 255, 255, 0.03), transparent 72%), var(--bg-canvas);
+}
+
+.obsidian-topbar {
+  height: 48px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  background: rgba(9, 9, 11, 0.82);
+  backdrop-filter: blur(12px);
+}
+
+.main-content {
+  flex: 1;
+  padding: 14px 18px;
+  background: transparent;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.scrollable-page {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 2px 24px;
+  background: transparent;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* ==================== GRID & CARDS ==================== */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.vis-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  padding: 16px 18px;
+  box-shadow: var(--inner-sheen);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.vis-card:hover {
+  border-color: var(--border-default);
+  background-color: var(--bg-surface);
+  box-shadow: var(--inner-sheen);
+  transform: none;
+}
+
+.card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.01em;
+}
+
+.card-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.chart-box {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* ==================== FORMS & BUTTONS ==================== */
+.form-group { margin-bottom: 14px; }
+
+.form-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  margin-bottom: 6px;
+  color: var(--text-secondary);
+}
+
+.form-control {
+  width: 100%;
+  padding: 9px 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.form-control:focus {
+  border-color: var(--border-strong);
+  box-shadow: none;
+  background: var(--bg-canvas);
+}
+
+select.form-control {
+  background-color: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
+  cursor: pointer;
+}
+
+select.form-control option {
+  background-color: #111114 !important;
+  color: var(--text-primary) !important;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.btn-primary {
+  width: 100%;
+  min-height: 38px;
+  padding: 9px 16px;
+  background: var(--accent-solid);
+  color: var(--accent-solid-text);
+  font-weight: 600;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-size: 13px;
+  transition: opacity 0.15s;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #ffffff;
+  opacity: 0.9;
+  transform: none;
+}
+
+.btn-primary:disabled {
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.result-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 12px;
+  box-shadow: none;
+}
+
+.result-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.result-item:last-child { margin-bottom: 0; }
+.result-label { color: var(--text-secondary); font-size: 12.5px; }
+.result-value { font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.user-list { display: flex; flex-direction: column; gap: 4px; max-height: 520px; overflow-y: auto; padding-right: 6px; }
+.user-item { padding: 9px 12px; background: transparent; border-radius: 7px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.15s; }
+.user-item:hover { background: var(--bg-elevated); }
+.user-item.active { background: var(--bg-hover); }
+
+.profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.profile-field { padding: 10px 12px; background: var(--bg-canvas); border: 1px solid var(--border-subtle); border-radius: 8px; }
+.profile-label { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; font-weight: 500; }
+.profile-value { font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Numeric tabular polish across KPIs & tables */
+.kpi-value, .data-table td, .m-score-val, .slider-value-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 1024px) {
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .vis-card { grid-column: span 12 !important; grid-row: span 1 !important; }
+}
+
+@media (max-width: 767px) {
+  .obsidian-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 58px;
+  }
+  .obsidian-main { grid-row: 1; height: 100%; }
+  .obsidian-sidebar {
+    grid-row: 2;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 6px;
+    gap: 0;
+    border-right: none;
+    border-top: 1px solid var(--border-subtle);
+    overflow: hidden;
+  }
+  .obsidian-topbar { padding: 0 12px; }
+  .main-content { padding: 10px 10px; }
+  .btn-primary { min-height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
