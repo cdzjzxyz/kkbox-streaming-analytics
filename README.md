@@ -4,6 +4,14 @@
 
 ---
 
+## 界面预览
+
+![KKBox Pulse 全平台数据大盘](docs/screenshots/kkbox-dashboard.png)
+
+> Obsidian Minimal 暗色工作台：50,000 名真实商业订户 KPI、套餐层级分布、注册渠道流失象限与实时业务洞察。
+
+---
+
 ## 1. 真实商业数据源与防目标泄露
 
 - **数据集来源**：WSDM 2017 KKBox Churn Prediction Challenge 官方商业订阅数据集（Kvamme et al., *JMLR* 2019 / `pytorch-survival/kkbox`）。
