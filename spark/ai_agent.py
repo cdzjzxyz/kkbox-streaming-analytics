@@ -74,15 +74,16 @@ def resolve_llm_config() -> Tuple[str, str, str]:
 ES_URL = os.environ.get("ES_URL", os.environ.get("ES_HOST", "http://127.0.0.1:9200")).rstrip("/")
 ES_INDEX = os.environ.get("ES_INDEX", "kkbox_users")
 MAX_TOOL_ROUNDS = 3
-API_TIMEOUT_SEC = 30
+API_TIMEOUT_SEC = 90
 ES_TIMEOUT_SEC = 3
+DEFAULT_MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", "2400"))
 
 SYSTEM_PROMPT = (
     "你是音乐流媒体商业订阅分析平台的 AI 智能助手「DeepInsight」。\n"
     "你可以按需调用工具获取真实的 KKBox 业务统计指标、实时 Random Forest 流失预测结果以及模型 OOT 评估报告。\n"
     "规则：\n"
-    "1. 回答任何数值、渠道对比、单用户风险预测或模型评估问题前，必须先调用对应工具获取真实数据，严禁编造数字。\n"
-    "2. 回答简洁、结构化、具备业务洞察，使用中文 Markdown 输出。"
+    "1. 回答任何数值、渠道对比、单用户风险预测或模型评估问题前，必须先调用对应工具获取真实数据，严禁编造数字；若用户只是普通打招呼，可直接简洁介绍你的分析能力，无需强行调用工具。\n"
+    "2. 使用结构化中文 Markdown 输出（可使用标题、精简 3-5 列表格与项目符号），核心结论前置、完整收尾、避免冗长重复。"
 )
 
 TOOLS_SCHEMA = [
@@ -350,33 +351,71 @@ class KKBoxAnalyticsAgent:
         api_url: str,
         model: str,
         stream: bool = False,
+        include_tools: Optional[bool] = None,
     ):
+        use_tools = (not stream) if include_tools is None else include_tools
         payload: Dict[str, Any] = {
             "model": model,
             "messages": messages,
             "temperature": 0.4,
-            "max_tokens": 900,
+            "max_tokens": DEFAULT_MAX_TOKENS,
             "stream": stream,
         }
-        if not stream:
+        if use_tools:
             payload["tools"] = TOOLS_SCHEMA
             payload["tool_choice"] = "auto"
+
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        }
+        if stream:
+            headers["Accept"] = "text/event-stream"
+            headers["Accept-Encoding"] = "identity"
 
         req = urllib.request.Request(
             api_url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
+            headers=headers,
             method="POST",
         )
         return urllib.request.urlopen(req, timeout=API_TIMEOUT_SEC)
 
+    @staticmethod
+    def _iter_sse_json(resp) -> Generator[Dict[str, Any], None, None]:
+        """Incrementally read OpenAI-compatible SSE chunks line by line with zero buffering."""
+        while True:
+            raw_line = resp.readline()
+            if not raw_line:
+                break
+            line = raw_line.decode("utf-8", errors="ignore").strip() if isinstance(raw_line, (bytes, bytearray)) else str(raw_line).strip()
+            if not line.startswith("data:"):
+                continue
+            payload_str = line[5:].strip()
+            if not payload_str:
+                continue
+            if payload_str == "[DONE]":
+                break
+            try:
+                yield json.loads(payload_str)
+            except json.JSONDecodeError:
+                continue
+
     def _offline_tool_fallback(self, question: str) -> Dict[str, Any]:
-        q = question.lower()
+        q = question.strip().lower()
         trace = []
         t0 = time.time()
+
+        if q in ("你好", "您好", "hi", "hello", "hey", "在吗", "你是谁", "你能做什么"):
+            reply = (
+                "你好！我是 **DeepInsight**，KKBox 流媒体订阅分析智能助手。\n\n"
+                "我可以按需调用实时数仓与机器学习推理工具，协助你完成：\n"
+                "- **大盘与渠道诊断**：对比各获客渠道的流失率、自动续费率与实付表现\n"
+                "- **单用户流失预测与归因**：输入年龄、在网时长、续费状态实时评估风险\n"
+                "- **模型基线与 OOT 报告**：查看 LR / Random Forest / GBDT 对比与防泄露指标\n\n"
+                "你可以直接点选上方快捷问题，或直接输入业务问题。"
+            )
+            return {"reply": reply, "trace": trace, "mode": "offline_tool_router"}
 
         if any(k in q for k in ("预测", "风险", "自动续费关闭", "单用户", "归因")):
             res = self.execute_tool("predict_subscriber_churn", {"age": 26, "tenure_months": 6, "is_auto_renew": 0})
@@ -484,8 +523,8 @@ class KKBoxAnalyticsAgent:
                     "content": json.dumps(tool_res, ensure_ascii=False),
                 })
 
-        # 触发最大步数熔断时强制生成汇总回复
-        with self._call_llm(messages, api_key, api_url, model, stream=False) as resp:
+        # 触发最大步数熔断时强制生成汇总回复（不携带 tools 避免继续循环）
+        with self._call_llm(messages, api_key, api_url, model, stream=False, include_tools=False) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         return {
             "reply": (data["choices"][0]["message"].get("content") or "").strip(),
@@ -495,7 +534,7 @@ class KKBoxAnalyticsAgent:
         }
 
     def chat_stream(self, message: str, history: Optional[List[Dict[str, str]]] = None) -> Generator[str, None, None]:
-        """SSE 流式接口：先完成按需工具调用并推送 trace 事件，再流式输出最终回答。"""
+        """真 SSE 流式接口：每轮均以 stream=True 接入大模型，工具完成即推 event: tool，正文 token 到达即逐字推送。"""
         api_key, api_url, model = resolve_llm_config()
         if not api_key:
             out = self._offline_tool_fallback(message)
@@ -512,54 +551,98 @@ class KKBoxAnalyticsAgent:
                     messages.append({"role": item["role"], "content": item["content"]})
         messages.append({"role": "user", "content": message})
 
-        trace = []
-        for _step in range(MAX_TOOL_ROUNDS):
-            with self._call_llm(messages, api_key, api_url, model, stream=False) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            choice_msg = data["choices"][0]["message"]
-            tool_calls = choice_msg.get("tool_calls") or []
-            if not tool_calls:
-                content = (choice_msg.get("content") or "").strip()
-                yield f"event: trace\ndata: {json.dumps(trace, ensure_ascii=False)}\n\n"
-                for chunk in [content[i:i + 20] for i in range(0, len(content), 20)]:
-                    yield f"data: {json.dumps({'delta': chunk}, ensure_ascii=False)}\n\n"
-                yield "event: done\ndata: {}\n\n"
-                return
+        trace: List[Dict[str, Any]] = []
+        streamed_any_text = False
 
-            messages.append(choice_msg)
-            for tc in tool_calls:
-                fn_name = tc["function"]["name"]
-                fn_args = tc["function"].get("arguments", "{}")
-                t_tool = time.time()
-                tool_res = self.execute_tool(fn_name, fn_args)
-                step_info = {
-                    "tool": fn_name,
-                    "arguments": fn_args,
-                    "duration_ms": round((time.time() - t_tool) * 1000, 1),
-                }
-                trace.append(step_info)
-                yield f"event: tool\ndata: {json.dumps(step_info, ensure_ascii=False)}\n\n"
+        try:
+            for step in range(MAX_TOOL_ROUNDS):
+                tool_calls_by_idx: Dict[int, Dict[str, Any]] = {}
+                content_parts: List[str] = []
+
+                with self._call_llm(messages, api_key, api_url, model, stream=True, include_tools=True) as resp:
+                    for evt in self._iter_sse_json(resp):
+                        choices = evt.get("choices") or []
+                        if not choices:
+                            continue
+                        delta = choices[0].get("delta") or {}
+
+                        for tc_delta in delta.get("tool_calls") or []:
+                            idx = int(tc_delta.get("index", 0))
+                            entry = tool_calls_by_idx.setdefault(
+                                idx,
+                                {"id": "", "type": "function", "function": {"name": "", "arguments": ""}},
+                            )
+                            if tc_delta.get("id"):
+                                entry["id"] = str(tc_delta["id"])
+                            if tc_delta.get("type"):
+                                entry["type"] = str(tc_delta["type"])
+                            fn = tc_delta.get("function") or {}
+                            if fn.get("name"):
+                                entry["function"]["name"] += str(fn["name"])
+                            if fn.get("arguments"):
+                                entry["function"]["arguments"] += str(fn["arguments"])
+
+                        token = delta.get("content")
+                        if token:
+                            content_parts.append(token)
+                            streamed_any_text = True
+                            yield f"data: {json.dumps({'delta': token}, ensure_ascii=False)}\n\n"
+
+                assembled_tool_calls = [
+                    tool_calls_by_idx[i]
+                    for i in sorted(tool_calls_by_idx.keys())
+                    if tool_calls_by_idx[i]["function"]["name"]
+                ]
+
+                if not assembled_tool_calls:
+                    yield f"event: trace\ndata: {json.dumps(trace, ensure_ascii=False)}\n\n"
+                    yield "event: done\ndata: {}\n\n"
+                    return
+
+                for idx, tc in enumerate(assembled_tool_calls):
+                    if not tc["id"]:
+                        tc["id"] = f"call_{step}_{idx}"
+
                 messages.append({
-                    "role": "tool",
-                    "tool_call_id": tc["id"],
-                    "content": json.dumps(tool_res, ensure_ascii=False),
+                    "role": "assistant",
+                    "content": "".join(content_parts) if content_parts else None,
+                    "tool_calls": assembled_tool_calls,
                 })
 
-        # 最终轮流式输出大模型回答
-        yield f"event: trace\ndata: {json.dumps(trace, ensure_ascii=False)}\n\n"
-        with self._call_llm(messages, api_key, api_url, model, stream=True) as resp:
-            for raw_line in resp:
-                line = raw_line.decode("utf-8", errors="ignore").strip()
-                if not line.startswith("data:"):
-                    continue
-                payload_str = line[5:].strip()
-                if payload_str == "[DONE]":
-                    break
-                try:
-                    evt = json.loads(payload_str)
-                    delta = evt["choices"][0].get("delta", {}).get("content", "")
-                    if delta:
-                        yield f"data: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
-                except Exception:
-                    continue
-        yield "event: done\ndata: {}\n\n"
+                for tc in assembled_tool_calls:
+                    fn_name = tc["function"]["name"]
+                    fn_args = tc["function"].get("arguments") or "{}"
+                    t_tool = time.time()
+                    tool_res = self.execute_tool(fn_name, fn_args)
+                    step_info = {
+                        "tool": fn_name,
+                        "arguments": fn_args,
+                        "duration_ms": round((time.time() - t_tool) * 1000, 1),
+                    }
+                    trace.append(step_info)
+                    yield f"event: tool\ndata: {json.dumps(step_info, ensure_ascii=False)}\n\n"
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tc["id"],
+                        "content": json.dumps(tool_res, ensure_ascii=False),
+                    })
+
+            # 达到 MAX_TOOL_ROUNDS 熔断后，禁用工具并真流式生成最终汇总回答
+            yield f"event: trace\ndata: {json.dumps(trace, ensure_ascii=False)}\n\n"
+            with self._call_llm(messages, api_key, api_url, model, stream=True, include_tools=False) as resp:
+                for evt in self._iter_sse_json(resp):
+                    choices = evt.get("choices") or []
+                    if not choices:
+                        continue
+                    token = (choices[0].get("delta") or {}).get("content")
+                    if token:
+                        streamed_any_text = True
+                        yield f"data: {json.dumps({'delta': token}, ensure_ascii=False)}\n\n"
+            yield "event: done\ndata: {}\n\n"
+        except Exception:
+            if not streamed_any_text:
+                out = self._offline_tool_fallback(message)
+                yield f"event: trace\ndata: {json.dumps(out['trace'], ensure_ascii=False)}\n\n"
+                for chunk in [out["reply"][i:i + 16] for i in range(0, len(out["reply"]), 16)]:
+                    yield f"data: {json.dumps({'delta': chunk}, ensure_ascii=False)}\n\n"
+            yield "event: done\ndata: {}\n\n"

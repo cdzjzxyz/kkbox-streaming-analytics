@@ -46,13 +46,10 @@
                 {{ formatToolName(t.tool) }}<template v-if="t.duration_ms !== undefined"> · {{ t.duration_ms }}ms</template>
               </span>
             </div>
-            <div class="ai-bubble-text" v-html="formatText(msg.content)"></div>
-            <span v-if="msg.streaming" class="stream-cursor">▍</span>
+            <div v-if="msg.streaming && !msg.content" class="typing-line">正在检索实时数据并生成洞察…</div>
+            <div v-else class="ai-bubble-text md-body" v-html="renderMarkdown(msg.content)"></div>
+            <span v-if="msg.streaming && msg.content" class="stream-cursor" aria-hidden="true">▍</span>
           </div>
-        </div>
-
-        <div v-if="isLoading && (!messages.length || !messages[messages.length - 1].streaming)" class="assistant-reply">
-          <div class="typing-line">正在调用工具并生成洞察…</div>
         </div>
       </div>
 
@@ -81,6 +78,7 @@
 <script>
 import { ref, watch, nextTick } from 'vue'
 import axios from 'axios'
+import { renderMarkdown } from '../utils/markdown'
 
 export default {
   name: 'AiAssistant',
@@ -181,7 +179,7 @@ export default {
           const { value, done } = await reader.read()
           if (done) break
           buffer += decoder.decode(value, { stream: true })
-          const lines = buffer.split('\n')
+          const lines = buffer.split(/\r?\n/)
           buffer = lines.pop() || ''
 
           for (const rawLine of lines) {
@@ -197,6 +195,8 @@ export default {
                 messages.value[msgIdx].tools.push(payload)
               } else if (currentEvent === 'trace' && Array.isArray(payload)) {
                 if (messages.value[msgIdx].tools.length === 0) messages.value[msgIdx].tools = payload
+              } else if (currentEvent === 'error' && payload.message) {
+                messages.value[msgIdx].content = payload.message
               } else if (payload.delta) {
                 messages.value[msgIdx].content += payload.delta
               }
@@ -223,10 +223,7 @@ export default {
       }
     }
 
-    const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-    const formatText = (text) => escapeHtml(text).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/`(.*?)`/g, '<code>$1</code>').replace(/\n/g, '<br/>')
-
-    return { isLoading, inputText, messages, messagesEl, inputEl, statusLabel, quickPrompts, formatToolName, clearHistory, sendMessage, sendQuick, autoResize, formatText }
+    return { isLoading, inputText, messages, messagesEl, inputEl, statusLabel, quickPrompts, formatToolName, clearHistory, sendMessage, sendQuick, autoResize, renderMarkdown }
   }
 }
 </script>
@@ -300,12 +297,21 @@ export default {
 
 .ai-messages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
+.ai-messages::-webkit-scrollbar { width: 6px; }
+.ai-messages::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+.ai-messages::-webkit-scrollbar-track { background: transparent; }
+
+.ai-msg-block { min-width: 0; }
 
 .ai-welcome { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
 .welcome-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
@@ -341,12 +347,13 @@ export default {
 }
 
 .assistant-reply {
+  min-width: 0;
   font-size: 13.5px;
   line-height: 1.7;
   color: var(--text-prose);
 }
 
-.ai-tool-trace { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ai-tool-trace { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .tool-pill {
   display: inline-flex;
   align-items: center;
@@ -361,7 +368,122 @@ export default {
 }
 .tool-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--semantic-up); }
 
-.ai-bubble-text :deep(strong) { color: var(--text-primary); }
+.ai-bubble-text {
+  min-width: 0;
+  word-break: break-word;
+}
+.ai-bubble-text :deep(.md-h1),
+.ai-bubble-text :deep(.md-h2),
+.ai-bubble-text :deep(.md-h3),
+.ai-bubble-text :deep(.md-h4) {
+  color: var(--text-primary);
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 14px 0 6px;
+}
+.ai-bubble-text :deep(.md-h1) { font-size: 15.5px; }
+.ai-bubble-text :deep(.md-h2) { font-size: 14.5px; padding-bottom: 4px; border-bottom: 1px solid var(--border-subtle); }
+.ai-bubble-text :deep(.md-h3) { font-size: 13.5px; }
+.ai-bubble-text :deep(.md-h4) { font-size: 13px; color: var(--text-secondary); }
+.ai-bubble-text :deep(> :first-child) { margin-top: 0; }
+.ai-bubble-text :deep(> :last-child) { margin-bottom: 0; }
+
+.ai-bubble-text :deep(.md-p) { margin: 0 0 8px; }
+.ai-bubble-text :deep(.md-list) {
+  margin: 4px 0 10px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ai-bubble-text :deep(.md-list li) { line-height: 1.65; }
+.ai-bubble-text :deep(.md-quote) {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 0 6px 6px 0;
+}
+.ai-bubble-text :deep(.md-hr) {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 12px 0;
+}
+.ai-bubble-text :deep(.md-table-wrap) {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 8px 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+.ai-bubble-text :deep(.md-table-wrap::-webkit-scrollbar) { height: 5px; }
+.ai-bubble-text :deep(.md-table-wrap::-webkit-scrollbar-thumb) { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+.ai-bubble-text :deep(.md-table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.ai-bubble-text :deep(.md-table th) {
+  padding: 7px 9px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-default);
+  white-space: nowrap;
+}
+.ai-bubble-text :deep(.md-table td) {
+  padding: 6px 9px;
+  color: var(--text-prose);
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+  white-space: normal;
+  word-break: break-word;
+}
+.ai-bubble-text :deep(.md-table td:first-child) { white-space: nowrap; }
+.ai-bubble-text :deep(.md-table tbody tr:last-child td) { border-bottom: none; }
+.ai-bubble-text :deep(.md-table tbody tr:hover td) { background: rgba(255, 255, 255, 0.025); }
+
+.ai-bubble-text :deep(.md-code-block) {
+  margin: 8px 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.ai-bubble-text :deep(.md-code-lang) {
+  padding: 4px 10px;
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+.ai-bubble-text :deep(.md-code-block pre) {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.ai-bubble-text :deep(.md-code-block pre code) {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+.ai-bubble-text :deep(strong) { color: var(--text-primary); font-weight: 600; }
+.ai-bubble-text :deep(em) { color: var(--text-secondary); }
+.ai-bubble-text :deep(a) { color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }
 .ai-bubble-text :deep(code) {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
@@ -372,7 +494,16 @@ export default {
 }
 
 .typing-line { font-size: 12.5px; color: var(--text-muted); }
-.stream-cursor { color: var(--text-primary); margin-left: 2px; }
+.stream-cursor {
+  display: inline-block;
+  color: var(--text-primary);
+  margin-left: 2px;
+  animation: cursor-blink 1s steps(2, start) infinite;
+}
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.15; }
+}
 
 .ai-input-area {
   display: flex;

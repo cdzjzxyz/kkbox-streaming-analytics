@@ -126,7 +126,7 @@ public class AiChatController {
         payload.put("model", deepseekModel);
         payload.put("messages", messages);
         payload.put("temperature", 0.5);
-        payload.put("max_tokens", 800);
+        payload.put("max_tokens", 2400);
 
         try {
             String requestBody = objectMapper.writeValueAsString(payload);
@@ -199,9 +199,10 @@ public class AiChatController {
                 conn.setRequestMethod("POST");
                 conn.setRequestProperty("Content-Type", "application/json");
                 conn.setRequestProperty("Accept", "text/event-stream");
+                conn.setRequestProperty("Accept-Encoding", "identity");
                 conn.setDoOutput(true);
                 conn.setConnectTimeout(5000);
-                conn.setReadTimeout(60000);
+                conn.setReadTimeout(120000);
 
                 try (OutputStream os = conn.getOutputStream()) {
                     os.write(objectMapper.writeValueAsString(agentReq).getBytes(StandardCharsets.UTF_8));

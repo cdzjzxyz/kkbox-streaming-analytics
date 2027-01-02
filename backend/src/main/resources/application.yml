@@ -34,13 +34,13 @@ spring:
 ml-service:
   url: ${ML_SERVICE_URL:http://localhost:5000}
   connect-timeout-ms: 5000
-  read-timeout-ms: 15000
+  read-timeout-ms: 60000
 
-# DeepSeek LLM API Configuration (通过环境变量 DEEPSEEK_API_KEY 注入，严禁硬编码)
+# LLM API Configuration (兼容 FinSight-Agent LLM_* 与历史 DEEPSEEK_* 环境变量，严禁硬编码)
 deepseek:
-  api-url: ${DEEPSEEK_API_URL:https://api.deepseek.com/chat/completions}
-  api-key: ${DEEPSEEK_API_KEY:}
-  model: ${DEEPSEEK_MODEL:deepseek-chat}
+  api-url: ${LLM_BASE_URL:${DEEPSEEK_API_URL:https://api.deepseek.com/chat/completions}}
+  api-key: ${LLM_API_KEY:${DEEPSEEK_API_KEY:}}
+  model: ${LLM_MODEL:${DEEPSEEK_MODEL:deepseek-chat}}
 
 # Auth & JWT Configuration
 auth:
