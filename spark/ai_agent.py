@@ -12,13 +12,66 @@ import os
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Callable, Dict, Generator, List, Optional
+from pathlib import Path
+from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
 
 import pandas as pd
 
-DEEPSEEK_API_URL = os.environ.get("DEEPSEEK_API_URL", "https://api.deepseek.com/chat/completions")
-DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-chat")
-ES_URL = os.environ.get("ES_URL", "http://127.0.0.1:9200").rstrip("/")
+
+def _load_dotenv_file() -> None:
+    """Load root .env into os.environ (without overwriting existing vars) so KKBox shares FinSight-Agent .env format."""
+    candidates = [
+        Path(__file__).resolve().parent.parent / ".env",
+        Path(__file__).resolve().parent / ".env",
+    ]
+    for env_path in candidates:
+        if not env_path.is_file():
+            continue
+        try:
+            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = val
+        except OSError:
+            pass
+        break
+
+
+def normalize_chat_completions_url(raw_url: str) -> str:
+    """Normalize OpenAI-compatible base URLs (e.g. FinSight-Agent LLM_BASE_URL) to /chat/completions."""
+    url = (raw_url or "").strip().rstrip("/")
+    if not url:
+        return "https://api.deepseek.com/chat/completions"
+    if url.endswith("/chat/completions"):
+        return url
+    return f"{url}/chat/completions"
+
+
+def resolve_llm_config() -> Tuple[str, str, str]:
+    """Resolve (api_key, chat_completions_url, model) compatible with both FinSight-Agent LLM_* and DEEPSEEK_*."""
+    _load_dotenv_file()
+    api_key = (os.environ.get("LLM_API_KEY") or os.environ.get("DEEPSEEK_API_KEY") or "").strip()
+    if api_key.startswith("sk-your"):
+        api_key = ""
+    raw_url = (
+        os.environ.get("LLM_BASE_URL")
+        or os.environ.get("DEEPSEEK_API_URL")
+        or "https://api.deepseek.com"
+    )
+    model = (
+        os.environ.get("LLM_MODEL")
+        or os.environ.get("DEEPSEEK_MODEL")
+        or "deepseek-chat"
+    ).strip()
+    return api_key, normalize_chat_completions_url(raw_url), model
+
+
+ES_URL = os.environ.get("ES_URL", os.environ.get("ES_HOST", "http://127.0.0.1:9200")).rstrip("/")
 ES_INDEX = os.environ.get("ES_INDEX", "kkbox_users")
 MAX_TOOL_ROUNDS = 3
 API_TIMEOUT_SEC = 30
@@ -26,7 +79,7 @@ ES_TIMEOUT_SEC = 3
 
 SYSTEM_PROMPT = (
     "你是音乐流媒体商业订阅分析平台的 AI 智能助手「DeepInsight」。\n"
-    "你可以按需调用工具获取真实的 KKBox 业务统计指标、实时 GBDT 流失预测结果以及模型 OOT 评估报告。\n"
+    "你可以按需调用工具获取真实的 KKBox 业务统计指标、实时 Random Forest 流失预测结果以及模型 OOT 评估报告。\n"
     "规则：\n"
     "1. 回答任何数值、渠道对比、单用户风险预测或模型评估问题前，必须先调用对应工具获取真实数据，严禁编造数字。\n"
     "2. 回答简洁、结构化、具备业务洞察，使用中文 Markdown 输出。"
@@ -290,9 +343,16 @@ class KKBoxAnalyticsAgent:
         except Exception as e:
             return {"error": f"工具执行失败: {e}"}
 
-    def _call_llm(self, messages: List[Dict[str, Any]], api_key: str, stream: bool = False):
+    def _call_llm(
+        self,
+        messages: List[Dict[str, Any]],
+        api_key: str,
+        api_url: str,
+        model: str,
+        stream: bool = False,
+    ):
         payload: Dict[str, Any] = {
-            "model": DEEPSEEK_MODEL,
+            "model": model,
             "messages": messages,
             "temperature": 0.4,
             "max_tokens": 900,
@@ -303,7 +363,7 @@ class KKBoxAnalyticsAgent:
             payload["tool_choice"] = "auto"
 
         req = urllib.request.Request(
-            DEEPSEEK_API_URL,
+            api_url,
             data=json.dumps(payload).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
@@ -350,16 +410,36 @@ class KKBoxAnalyticsAgent:
 
         kpi = self.execute_tool("get_platform_kpi_summary", {})
         trace.append({"tool": "get_platform_kpi_summary", "duration_ms": round((time.time() - t0) * 1000, 1)})
+        top_channels = kpi.get("top_channels") or []
+
+        if any(k in q for k in ("渠道", "channel", "对比", "自动续费", "流失率")) and top_channels:
+            rows_md = "\n".join(
+                f"| {c['channel']} | {c['users']:,} | {c['auto_renew_rate_pct']}% | {c['churn_rate_pct']}% |"
+                for c in top_channels
+            )
+            best_ch = min(top_channels, key=lambda x: x["churn_rate_pct"])
+            worst_ch = max(top_channels, key=lambda x: x["churn_rate_pct"])
+            reply = (
+                f"**[本地工具调用模式]** KKBox 各注册获客渠道核心指标对比（样本 `{kpi.get('matched_users'):,}` 人，来源 `{kpi.get('data_source')}`）：\n\n"
+                "| 注册渠道 | 订户数 | 自动续费率 | 流失率 |\n"
+                "| :--- | ---: | ---: | ---: |\n"
+                f"{rows_md}\n\n"
+                f"- **核心洞察**：`{best_ch['channel']}` 表现最优（自动续费率 **{best_ch['auto_renew_rate_pct']}%**、流失率仅 **{best_ch['churn_rate_pct']}%**），"
+                f"而 `{worst_ch['channel']}` 流失率高达 **{worst_ch['churn_rate_pct']}%**（自动续费率仅 {worst_ch['auto_renew_rate_pct']}%），建议重点对低续费渠道推广首月续费激励。\n"
+                "- 配置 `.env` 中的 `LLM_API_KEY`（与 FinSight-Agent 通用）即可切换在线大模型深度分析。"
+            )
+            return {"reply": reply, "trace": trace, "mode": "offline_tool_router"}
+
         reply = (
             f"**[本地工具调用模式]** KKBox 真实订户大盘指标：\n"
             f"- 订户样本：**{kpi.get('matched_users')}** 人，流失率 **{kpi.get('churn_rate_pct')}%**，自动续费率 **{kpi.get('auto_renew_rate_pct')}%**，付费率 **{kpi.get('paid_rate_pct')}%**，客单实付均值 **{kpi.get('avg_actual_paid_ntd')} NTD**。\n"
-            f"- 配置 `DEEPSEEK_API_KEY` 环境变量后即可启用大模型多轮自主工具调用与 SSE 流式生成。"
+            f"- 在 `.env` 中配置 `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`（与 FinSight-Agent 通用）即可启用大模型多轮自主工具调用与真流式生成。"
         )
         return {"reply": reply, "trace": trace, "mode": "offline_tool_router"}
 
     def chat(self, message: str, history: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
         t_start = time.time()
-        api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+        api_key, api_url, model = resolve_llm_config()
         if not api_key:
             out = self._offline_tool_fallback(message)
             out["latency_ms"] = round((time.time() - t_start) * 1000, 1)
@@ -374,7 +454,7 @@ class KKBoxAnalyticsAgent:
 
         trace = []
         for _step in range(MAX_TOOL_ROUNDS):
-            with self._call_llm(messages, api_key, stream=False) as resp:
+            with self._call_llm(messages, api_key, api_url, model, stream=False) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             choice_msg = data["choices"][0]["message"]
             tool_calls = choice_msg.get("tool_calls") or []
@@ -405,7 +485,7 @@ class KKBoxAnalyticsAgent:
                 })
 
         # 触发最大步数熔断时强制生成汇总回复
-        with self._call_llm(messages, api_key, stream=False) as resp:
+        with self._call_llm(messages, api_key, api_url, model, stream=False) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         return {
             "reply": (data["choices"][0]["message"].get("content") or "").strip(),
@@ -416,7 +496,7 @@ class KKBoxAnalyticsAgent:
 
     def chat_stream(self, message: str, history: Optional[List[Dict[str, str]]] = None) -> Generator[str, None, None]:
         """SSE 流式接口：先完成按需工具调用并推送 trace 事件，再流式输出最终回答。"""
-        api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+        api_key, api_url, model = resolve_llm_config()
         if not api_key:
             out = self._offline_tool_fallback(message)
             yield f"event: trace\ndata: {json.dumps(out['trace'], ensure_ascii=False)}\n\n"
@@ -434,7 +514,7 @@ class KKBoxAnalyticsAgent:
 
         trace = []
         for _step in range(MAX_TOOL_ROUNDS):
-            with self._call_llm(messages, api_key, stream=False) as resp:
+            with self._call_llm(messages, api_key, api_url, model, stream=False) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             choice_msg = data["choices"][0]["message"]
             tool_calls = choice_msg.get("tool_calls") or []
@@ -465,9 +545,9 @@ class KKBoxAnalyticsAgent:
                     "content": json.dumps(tool_res, ensure_ascii=False),
                 })
 
-        # 最终轮流式输出 DeepSeek 回答
+        # 最终轮流式输出大模型回答
         yield f"event: trace\ndata: {json.dumps(trace, ensure_ascii=False)}\n\n"
-        with self._call_llm(messages, api_key, stream=True) as resp:
+        with self._call_llm(messages, api_key, api_url, model, stream=True) as resp:
             for raw_line in resp:
                 line = raw_line.decode("utf-8", errors="ignore").strip()
                 if not line.startswith("data:"):
