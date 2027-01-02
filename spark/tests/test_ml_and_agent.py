@@ -77,7 +77,11 @@ def test_kkbox_agent_tool_execution_es_first_and_fallback():
     assert "selected_model" in report
 
 
-def test_ml_service_ai_chat_endpoint():
+def test_ml_service_ai_chat_endpoint(monkeypatch):
+    monkeypatch.setattr(
+        "ai_agent.resolve_llm_config",
+        lambda: ("", "https://api.deepseek.com/chat/completions", "deepseek-chat"),
+    )
     with TestClient(ml_service.app) as client:
         resp = client.post("/ai/chat", json={"message": "对比一下各注册渠道的自动续费率和流失率"})
         assert resp.status_code == 200
@@ -85,6 +89,66 @@ def test_ml_service_ai_chat_endpoint():
         assert body.get("reply")
         assert isinstance(body.get("trace"), list)
         assert "| 注册渠道 |" in body["reply"]
+
+
+def test_kkbox_agent_true_streaming_with_tool_calls(monkeypatch):
+    import io
+    import json
+    from ai_agent import DEFAULT_MAX_TOKENS
+
+    assert DEFAULT_MAX_TOKENS >= 2000
+
+    ml_service.load_artifacts()
+    agent = KKBoxAnalyticsAgent(
+        csv_path=ml_service.DATASET_CSV_PATH,
+        metrics_getter=lambda: ml_service.state.get("metrics", {}),
+        churn_predictor=lambda payload: {"churn_risk_probability": 0.42, "risk_level": "Medium"},
+    )
+
+    monkeypatch.setattr(
+        "ai_agent.resolve_llm_config",
+        lambda: ("sk-fake-live-key", "https://api.siliconflow.cn/v1/chat/completions", "deepseek-ai/DeepSeek-V4.1-Flash"),
+    )
+
+    call_log = []
+
+    class FakeSseResponse(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    def fake_call_llm(messages, api_key, api_url, model, stream=False, include_tools=None):
+        call_log.append({"stream": stream, "include_tools": include_tools})
+        if len(call_log) == 1:
+            chunks = [
+                'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"get_platform_kpi_summary","arguments":""}}]}}]}\n',
+                'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{}"}}]}}]}\n',
+                "data: [DONE]\n",
+            ]
+        else:
+            chunks = [
+                'data: {"choices":[{"delta":{"content":"### 大盘结论\\n"}}]}\n',
+                'data: {"choices":[{"delta":{"content":"| 指标 | 数值 |\\n|---|---|\\n"}}]}\n',
+                'data: {"choices":[{"delta":{"content":"| 流失率 | 75.54% |"}}]}\n',
+                "data: [DONE]\n",
+            ]
+        return FakeSseResponse("".join(chunks).encode("utf-8"))
+
+    monkeypatch.setattr(agent, "_call_llm", fake_call_llm)
+
+    events = list(agent.chat_stream("分析 KKBox 大盘"))
+    assert len(call_log) == 2
+    assert all(c["stream"] is True and c["include_tools"] is True for c in call_log)
+
+    tool_events = [e for e in events if e.startswith("event: tool\n")]
+    delta_events = [e for e in events if e.startswith("data: ")]
+    assert len(tool_events) == 1
+    assert "get_platform_kpi_summary" in tool_events[0]
+    deltas = [json.loads(e.split("data: ", 1)[1])["delta"] for e in delta_events]
+    assert deltas == ["### 大盘结论\n", "| 指标 | 数值 |\n|---|---|\n", "| 流失率 | 75.54% |"]
+    assert events[-1] == "event: done\ndata: {}\n\n"
 
 
 def test_llm_config_compatible_with_finsight_agent(monkeypatch):
