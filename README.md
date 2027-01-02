@@ -1,5 +1,13 @@
 # KKBox Pulse：音乐流媒体用户行为分析与流失预测平台
 
+[![KKBox Pulse Analytics CI](https://github.com/cdzjzxyz/kkbox-streaming-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/cdzjzxyz/kkbox-streaming-analytics/actions/workflows/ci.yml)
+[![Spark](https://img.shields.io/badge/Apache_Spark-3.1-orange.svg)](https://spark.apache.org/)
+[![Hive](https://img.shields.io/badge/Apache_Hive-4--Layer_DW-yellow.svg)](https://hive.apache.org/)
+[![Elasticsearch](https://img.shields.io/badge/Elasticsearch-7.x-005571.svg)](https://www.elastic.co/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-ML_%26_SSE_Agent-009688.svg)](https://fastapi.tiangolo.com/)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-2.7-6DB33F.svg)](https://spring.io/projects/spring-boot)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg)](https://www.docker.com/)
+
 全栈大数据与 AI 分析平台：基于真实 **WSDM 2017 KKBox** 商业订阅数据集，打通 **Hadoop / Hive 4 层数仓（ODS → DWD → DWS → ADS 上卷复用）+ Spark 分布式 ETL + 防目标泄露机器学习（含 OOT 时间切分验证与局部边际归因）+ Elasticsearch 毫秒检索 + FastAPI Function Calling / SSE 流式智能体 + Spring Boot 业务安全网关 + Vue 3 Obsidian Minimal 前端工作台**。
 
 ---
@@ -77,6 +85,7 @@ WSDM 2017 KKBox 原始商业 Parquet (1,786,358 条真实订阅记录)
 │   ├── ai_agent.py                    # DeepInsight Function Calling + SSE Agent（ES 聚合优先）
 │   └── tests/test_ml_and_agent.py     # pytest 自动化测试（4 项核心用例）
 ├── docker/                      # Hadoop / Hive / Spark / Elasticsearch / ML 容器编排
+├── scripts/start_backend.bat    # Windows 后端一键编译启动脚本
 ├── .github/workflows/ci.yml     # GitHub Actions CI（Maven JUnit + pytest + Vite Build）
 ├── .env.example                 # 环境变量模板（ES/Hive/JWT/DeepSeek）
 └── DESIGN.md                    # 前端视觉令牌与三端响应式布局规范
