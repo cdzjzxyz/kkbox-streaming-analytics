@@ -1,0 +1,44 @@
+{
+  "generated_at": "2027-01-02T19:02:04",
+  "passed": true,
+  "ods_rows": 50000,
+  "dwd_rows": 50000,
+  "ods_total_revenue_ntd": 13172095.0,
+  "dwd_total_revenue_ntd": 13172095.0,
+  "dws_total_revenue_ntd": 13172095.0,
+  "checks": [
+    {
+      "check": "dwd_min_row_count",
+      "passed": true,
+      "value": 50000,
+      "detail": "DWD 行数需 >= 1000"
+    },
+    {
+      "check": "pk_msno_unique",
+      "passed": true,
+      "value": 0,
+      "detail": "唯一订户主键 msno 不允许重复"
+    },
+    {
+      "check": "critical_null_rate",
+      "passed": true,
+      "value": 0.0,
+      "detail": "关键列空值率阈值 <= 0.5%（最高列 is_churn）"
+    },
+    {
+      "check": "physical_value_bounds",
+      "passed": true,
+      "value": {
+        "negative_paid": 0,
+        "invalid_age": 0
+      },
+      "detail": "实付金额非负且年龄处于 [0, 120]"
+    },
+    {
+      "check": "dwd_to_dws_revenue_conservation",
+      "passed": true,
+      "value": 0.0,
+      "detail": "DWD 与 DWS 上卷实付总额误差 <= 1.0 NTD"
+    }
+  ]
+}

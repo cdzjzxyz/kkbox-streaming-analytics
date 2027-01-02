@@ -1,0 +1,271 @@
+{
+  "generated_at": "2027-01-02T19:02:04",
+  "source_file": "kkbox_real_user_behavior_50000_rows.csv",
+  "anchor_date": "2017-03-31",
+  "scd2_zipper_sample": {
+    "table": "dim_user_zipper",
+    "tracked_columns": [
+      "subscription_type",
+      "is_auto_renew",
+      "payment_plan_days",
+      "is_churn"
+    ],
+    "sample_records": 500,
+    "active_records": 500
+  },
+  "cohort_retention": [
+    {
+      "cohort": "2005",
+      "users": 175,
+      "churn_rate_pct": 82.86,
+      "auto_renew_pct": 26.29,
+      "m0": 100.0,
+      "m1": 66.86,
+      "m2": 46.29,
+      "m3": 43.43,
+      "m6": 34.86,
+      "m12": 20.0
+    },
+    {
+      "cohort": "2006",
+      "users": 944,
+      "churn_rate_pct": 81.89,
+      "auto_renew_pct": 55.61,
+      "m0": 100.0,
+      "m1": 81.57,
+      "m2": 54.45,
+      "m3": 51.27,
+      "m6": 44.6,
+      "m12": 31.78
+    },
+    {
+      "cohort": "2007",
+      "users": 1611,
+      "churn_rate_pct": 83.67,
+      "auto_renew_pct": 57.98,
+      "m0": 100.0,
+      "m1": 82.18,
+      "m2": 52.51,
+      "m3": 49.35,
+      "m6": 43.2,
+      "m12": 32.28
+    },
+    {
+      "cohort": "2008",
+      "users": 2316,
+      "churn_rate_pct": 81.22,
+      "auto_renew_pct": 57.38,
+      "m0": 100.0,
+      "m1": 82.6,
+      "m2": 57.6,
+      "m3": 54.88,
+      "m6": 48.66,
+      "m12": 38.26
+    },
+    {
+      "cohort": "2009",
+      "users": 2729,
+      "churn_rate_pct": 80.29,
+      "auto_renew_pct": 59.0,
+      "m0": 100.0,
+      "m1": 84.87,
+      "m2": 62.51,
+      "m3": 59.84,
+      "m6": 54.71,
+      "m12": 44.49
+    },
+    {
+      "cohort": "2010",
+      "users": 2192,
+      "churn_rate_pct": 79.15,
+      "auto_renew_pct": 54.7,
+      "m0": 100.0,
+      "m1": 85.08,
+      "m2": 65.01,
+      "m3": 61.27,
+      "m6": 54.97,
+      "m12": 44.75
+    },
+    {
+      "cohort": "2011",
+      "users": 2218,
+      "churn_rate_pct": 81.61,
+      "auto_renew_pct": 49.19,
+      "m0": 100.0,
+      "m1": 81.65,
+      "m2": 60.87,
+      "m3": 57.66,
+      "m6": 51.17,
+      "m12": 39.09
+    },
+    {
+      "cohort": "2012",
+      "users": 3239,
+      "churn_rate_pct": 77.18,
+      "auto_renew_pct": 46.9,
+      "m0": 100.0,
+      "m1": 83.33,
+      "m2": 63.35,
+      "m3": 59.96,
+      "m6": 52.39,
+      "m12": 42.11
+    },
+    {
+      "cohort": "2013",
+      "users": 4573,
+      "churn_rate_pct": 75.55,
+      "auto_renew_pct": 49.92,
+      "m0": 100.0,
+      "m1": 84.67,
+      "m2": 69.69,
+      "m3": 66.04,
+      "m6": 56.31,
+      "m12": 44.15
+    },
+    {
+      "cohort": "2014",
+      "users": 5465,
+      "churn_rate_pct": 74.25,
+      "auto_renew_pct": 49.55,
+      "m0": 100.0,
+      "m1": 85.12,
+      "m2": 72.77,
+      "m3": 69.46,
+      "m6": 63.02,
+      "m12": 50.74
+    },
+    {
+      "cohort": "2015",
+      "users": 6617,
+      "churn_rate_pct": 77.09,
+      "auto_renew_pct": 41.24,
+      "m0": 100.0,
+      "m1": 78.49,
+      "m2": 64.17,
+      "m3": 60.22,
+      "m6": 52.71,
+      "m12": 41.0
+    },
+    {
+      "cohort": "2016",
+      "users": 8045,
+      "churn_rate_pct": 81.6,
+      "auto_renew_pct": 28.39,
+      "m0": 100.0,
+      "m1": 68.37,
+      "m2": 54.72,
+      "m3": 50.3,
+      "m6": 42.01,
+      "m12": 30.5
+    },
+    {
+      "cohort": "2017",
+      "users": 9845,
+      "churn_rate_pct": 62.81,
+      "auto_renew_pct": 36.85,
+      "m0": 100.0,
+      "m1": 86.09,
+      "m2": 70.63,
+      "m3": 64.21,
+      "m6": 51.45,
+      "m12": 30.6
+    }
+  ],
+  "mrr_bridge": {
+    "total_users": 50000,
+    "paying_users": 39946,
+    "total_mrr_ntd": 6160252.08,
+    "retained_mrr_ntd": 1670662.23,
+    "auto_renew_mrr_ntd": 1123827.77,
+    "manual_at_risk_mrr_ntd": 546834.45,
+    "churned_mrr_ntd": 4489589.85,
+    "net_mrr_retention_pct": 27.12,
+    "arpu_ntd": 123.21,
+    "arppu_ntd": 154.21,
+    "estimated_ltv_ntd": 204.13,
+    "by_tier": [
+      {
+        "subscription_type": "Monthly Standard",
+        "users": 29311,
+        "total_mrr_ntd": 4308761.26,
+        "retained_mrr_ntd": 1474902.77,
+        "churned_mrr_ntd": 2833858.48,
+        "churn_rate_pct": 65.03,
+        "auto_renew_pct": 60.17
+      },
+      {
+        "subscription_type": "Free/Trial",
+        "users": 14258,
+        "total_mrr_ntd": 1040563.0,
+        "retained_mrr_ntd": 37748.0,
+        "churned_mrr_ntd": 1002815.0,
+        "churn_rate_pct": 94.97,
+        "auto_renew_pct": 29.81
+      },
+      {
+        "subscription_type": "Annual VIP",
+        "users": 3169,
+        "total_mrr_ntd": 404604.46,
+        "retained_mrr_ntd": 74230.28,
+        "churned_mrr_ntd": 330374.18,
+        "churn_rate_pct": 81.73,
+        "auto_renew_pct": 0.0
+      },
+      {
+        "subscription_type": "Semi-Annual",
+        "users": 2603,
+        "total_mrr_ntd": 319816.01,
+        "retained_mrr_ntd": 56641.09,
+        "churned_mrr_ntd": 263174.92,
+        "churn_rate_pct": 82.25,
+        "auto_renew_pct": 0.0
+      },
+      {
+        "subscription_type": "Quarterly/Mid-Term",
+        "users": 659,
+        "total_mrr_ntd": 86507.36,
+        "retained_mrr_ntd": 27140.08,
+        "churned_mrr_ntd": 59367.27,
+        "churn_rate_pct": 66.46,
+        "auto_renew_pct": 0.0
+      }
+    ]
+  },
+  "rfm_segments": [
+    {
+      "segment": "核心忠诚会员",
+      "users": 16007,
+      "share_pct": 32.01,
+      "churn_rate_pct": 68.65,
+      "avg_paid_ntd": 148.13
+    },
+    {
+      "segment": "高值待召回",
+      "users": 11610,
+      "share_pct": 23.22,
+      "churn_rate_pct": 83.14,
+      "avg_paid_ntd": 633.87
+    },
+    {
+      "segment": "免费/试用转化",
+      "users": 9313,
+      "share_pct": 18.63,
+      "churn_rate_pct": 96.67,
+      "avg_paid_ntd": 0.0
+    },
+    {
+      "segment": "低粘性流失预警",
+      "users": 7190,
+      "share_pct": 14.38,
+      "churn_rate_pct": 76.88,
+      "avg_paid_ntd": 380.03
+    },
+    {
+      "segment": "成长自动续费",
+      "users": 5880,
+      "share_pct": 11.76,
+      "churn_rate_pct": 44.2,
+      "avg_paid_ntd": 120.63
+    }
+  ]
+}
