@@ -92,9 +92,15 @@ WSDM 2017 KKBox 原始商业 Parquet (1,786,358 条真实订阅记录)
 │   ├── spark_etl_process.py           # Spark 4 层数仓 ETL 与 ES 分布式写入
 │   ├── spark_ml_train.py              # 防泄露模型训练、基线对比与 OOT 评估
 │   ├── pyspark_mllib_train.py         # PySpark MLlib 分布式训练基准对比
-│   ├── ml_service.py                  # FastAPI 模型推理与局部归因服务 (:5000)
+│   ├── ml_service.py                  # FastAPI 模型推理、局部归因与 /dw/governance 接口 (:5000)
 │   ├── ai_agent.py                    # DeepInsight Function Calling + 真 SSE 流式 Agent（ES 聚合优先）
-│   └── tests/test_ml_and_agent.py     # pytest 自动化测试（6 项核心用例，含真流式工具调用单测）
+│   ├── dw_offline_governance.py       # SCD2 拉链表、Cohort 留存、MRR 拆解、RFM 与 DQ/金额守恒门禁
+│   ├── dw_dq_report.json              # 自动 DQ 与金额守恒对账报告（5/5 通过，误差 0.0 NTD）
+│   ├── dw_advanced_analytics.json     # Cohort / MRR / RFM 高级订阅分析产出
+│   └── tests/                         # pytest 自动化测试（11 项：ML/Agent 6 + PySpark 2 + 数仓治理 3）
+├── orchestration/
+│   ├── dags/kkbox_offline_dw_dag.py          # Apache Airflow 2.9 日调度 DAG（支持 dt 回溯）
+│   └── dolphinscheduler/kkbox_dw_workflow.json # DolphinScheduler 3.x 同构工作流定义
 ├── docker/                      # Hadoop / Hive / Spark / Elasticsearch / ML 容器编排
 ├── scripts/start_backend.bat    # Windows 后端一键编译启动脚本
 ├── .github/workflows/ci.yml     # GitHub Actions CI（Maven JUnit + pytest + Vite Build）
@@ -149,7 +155,7 @@ npm run dev
 # Java 鉴权、AI 解析与 Hive 快速熔断单测（4/4 通过）
 cd backend && mvn test
 
-# Python ML 推理、局部归因、Agent 真流式与 PySpark 原始 Parquet 清洗测试（7/7 通过）
+# Python ML 推理、局部归因、Agent 真流式、PySpark 清洗与离线数仓治理测试（11/11 通过）
 cd spark && pytest -v
 
 # 前端生产构建验证
@@ -171,7 +177,7 @@ cd frontend && npm run build
    - RFM 洞察：**成长自动续费**群体流失率仅 **`44.2%`**，而**高值待召回**（客均 `633.87 NTD`，占 `23.22%`）流失率达 **`83.14%`**。
 4. **自动数据质量门禁与金额守恒对账**（[spark/dw_dq_report.json](spark/dw_dq_report.json)）：5/5 校验全部通过——主键 `msno` 零重复、关键列空值率 `0.0%`、`ODS → DWD → DWS` 实付总额 `13,172,095.0 NTD` **误差 `0.0 NTD`**。
 5. **标准调度编排**：新增 Apache Airflow 2.9 DAG（[orchestration/dags/kkbox_offline_dw_dag.py](orchestration/dags/kkbox_offline_dw_dag.py)，支持 `dt` 回溯与失败告警）与 DolphinScheduler 工作流（[orchestration/dolphinscheduler/kkbox_dw_workflow.json](orchestration/dolphinscheduler/kkbox_dw_workflow.json)）。
-6. **API 暴露**：FastAPI 新增 `GET /dw/governance` 接口，供看板与运维直接读取 DQ 报告、Cohort 矩阵、MRR 拆解、RFM 分层与拉链表统计。
+6. **API 暴露**：FastAPI 新增 `GET /dw/governance` 接口，供看板与运维直接读取 DQ 报告、Cohort 矩阵、MRR 拆解、RFM 分层与拉链表统计（当前以 API 与 JSON 报告输出，暂未新增独立前端治理页）。
 
 ```bash
 # 重新生成离线数仓治理报告与高级分析指标
