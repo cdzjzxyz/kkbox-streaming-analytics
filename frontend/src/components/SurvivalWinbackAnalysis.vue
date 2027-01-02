@@ -255,10 +255,10 @@ export default {
               label: { color: '#999', fontSize: 9, position: 'insideEndTop' },
               data: [
                 { yAxis: 50, name: '50%中位线', label: { formatter: '50% 中位留存线', position: 'insideEndTop' } },
-                { xAxis: 30, label: { formatter: '30天', position: 'insideEndBottom', offset: [0, -8] } },
-                { xAxis: 90, label: { formatter: '90天', position: 'insideEndBottom', offset: [0, -8] } },
-                { xAxis: 180, label: { formatter: '180天', position: 'insideEndBottom', offset: [0, -8] } },
-                { xAxis: 365, label: { formatter: '365天', position: 'insideEndBottom', offset: [0, -8] } }
+                { xAxis: 30, label: { formatter: '30天', position: 'insideStartBottom', distance: 6 } },
+                { xAxis: 90, label: { formatter: '90天', position: 'insideStartBottom', distance: 6 } },
+                { xAxis: 180, label: { formatter: '180天', position: 'insideStartBottom', distance: 6 } },
+                { xAxis: 365, label: { formatter: '365天', position: 'insideStartBottom', distance: 6 } }
               ]
             }
           },

@@ -33,4 +33,9 @@ public class MlPredictionController {
     public ResponseEntity<Map<String, Object>> getModelMetrics() {
         return ResponseEntity.ok(mlPredictionService.getModelMetrics());
     }
+
+    @GetMapping("/dw-governance")
+    public ResponseEntity<Map<String, Object>> getDwGovernance() {
+        return ResponseEntity.ok(mlPredictionService.getDwGovernance());
+    }
 }

@@ -307,7 +307,7 @@ export default {
         myImp.setOption({
           backgroundColor: 'transparent',
           tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: 'rgba(15,16,22,0.88)', textStyle: { color: '#fff', fontSize: 11 } },
-          grid: { left: '3%', right: '11%', top: '6%', bottom: '8%', containLabel: true },
+          grid: { left: '3%', right: '18%', top: '6%', bottom: '8%', containLabel: true },
           xAxis: { type: 'value', name: '置换权重', nameTextStyle: { color: '#b3b3b3', fontSize: 8 }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.03)' } }, axisLabel: { formatter: v => (v * 100).toFixed(0) + '%', color: '#b3b3b3', fontSize: 8 } },
           yAxis: { type: 'category', data: topImp.map(x => x.name), inverse: true, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } }, axisLabel: { color: '#b3b3b3', fontSize: 8 } },
           series: [{
