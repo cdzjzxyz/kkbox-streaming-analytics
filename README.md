@@ -23,10 +23,10 @@
 ## 1. 真实商业数据源与防目标泄露
 
 - **数据集来源**：WSDM 2017 KKBox Churn Prediction Challenge 官方商业订阅数据集（Kvamme et al., *JMLR* 2019 / `pytorch-survival/kkbox`）。
-- **清洗与抽样流水线**（运行 `python spark/prepare_kkbox_real_dataset.py` 可完整复现）：
+- **清洗与数仓流水线（支持 PySpark 全量 178 万原生清洗 + 5 万开箱 CSV 双模式）**：
   - 原始 Parquet（`data/kkbox_wsdm_real.parquet`）：**1,786,358** 条商业订阅记录，覆盖 **1,582,202** 名唯一订户 (`msno`)。
-  - 清洗去重（过滤异常年龄、缺失城市/渠道/在网时长与未知性别，保留唯一 `msno` 最新周期）：**753,657** 条有效记录 → **613,684** 名完整画像订户。
-  - 分层抽样标准数据集（`spark/kkbox_real_user_behavior_50000_rows.csv`）：**50,000** 名真实订户、20 个真实字段（21 个城市区、5 大注册渠道、5 级订阅套餐与 NTD 实付/折扣金额）。
+  - **PySpark 分布式清洗**（`spark/spark_etl_process.py` 自动检测 `RAW_PARQUET_PATH` 或 `data/kkbox_wsdm_real.parquet`）：零 UDF 原生 `expm1` 反变换、质量过滤与 `Window.partitionBy("msno")` 最新周期去重 → **613,684** 名完整画像唯一订户直接入 Hive 四层 ORC 数仓。
+  - **50,000 行分层抽样开箱模式**（`spark/prepare_kkbox_real_dataset.py` 导出 `spark/kkbox_real_user_behavior_50000_rows.csv`）：未挂载 105MB Parquet 时 `spark_etl_process.py` 自动平滑回退至 50,000 名真实订户标准 CSV，兼顾 GitHub 仓库体量与本地零门槛复现。
 - **防目标泄露（Target Leakage）与时间外验证（OOT）**：
   - **流失预警模型**：按唯一订户 `msno` 去重，剔除生存目标时长 `survival_days`（`r = -0.5567`）、主动退订标记 `is_cancel`、状态标签及历史绑定字段，仅使用 13 维事前可观测商业特征；补充按 `signup_date` 排序的 **80/20 Out-of-Time（OOT）** 跨时间泛化验证。
   - **自动续费预测模型**：剔除结账后账单 SKU 字段，仅保留结账前人口画像、在网时长与获客渠道。
@@ -138,7 +138,7 @@ npm run dev
 # Java 鉴权与 AI 解析单测（3/3 通过）
 cd backend && mvn test
 
-# Python ML 推理、局部归因与 Agent ES 聚合工具测试（4/4 通过）
+# Python ML 推理、局部归因、Agent ES 聚合与 PySpark 原始 Parquet 清洗测试（6/6 通过）
 cd spark && pytest -v
 
 # 前端生产构建验证
