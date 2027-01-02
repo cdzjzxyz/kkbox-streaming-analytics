@@ -1,7 +1,12 @@
 """
 Real WSDM KKBox Big Data 4-Layer ETL Pipeline (ODS -> DWD -> DWS -> ADS) + Distributed ES Sync
 ===============================================================================================
-数据源：WSDM 2017 KKBox 真实商业音乐流媒体订阅与流失数据集 (50,000 名清洗去重后的完整画像真实订户)
+数据源：WSDM 2017 KKBox 真实商业音乐流媒体订阅与流失数据集
+支持双输入模式：
+  1. 全量 Parquet 模式（推荐生产/压测）：当 data/kkbox_wsdm_real.parquet（1,786,358 条原始订阅记录）存在时，
+     由 PySpark 原生分布式执行 expm1 无损反变换、异常清洗、Window 按 msno 取最新订阅周期去重（613,684 唯一订户），
+     并直接灌入 Hive 四层 ORC 数仓（可选导出 50,000 行分层抽样 CSV 供轻量化 ML/前端复用）。
+  2. 开箱即用 CSV 兜底模式：未下载 105MB 原始 Parquet 时，自动读取仓库自带 50,000 行标准真实订户 CSV。
 核心特性：
 1. 完整 4 层 Hive 数仓：ODS（原始真实接入）-> DWD（去重/清洗/衍生折扣率与日均客单价/价值象限）
    -> DWS（城市x套餐x渠道轻度汇总）-> ADS（8 张 ORC 应用集市表）
@@ -14,21 +19,31 @@ import os
 import urllib.error
 import urllib.request
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql.functions import (
     avg,
     col,
+    concat,
     count,
     countDistinct,
+    date_format,
+    desc,
+    expm1,
+    expr,
+    greatest,
     lit,
     max as spark_max,
     mean,
+    monotonically_increasing_id,
     round as spark_round,
+    row_number,
     sum as spark_sum,
     to_date,
     when,
     year,
 )
+
+ANCHOR_DATE_STR = "2017-03-31"
 
 ES_HOST = os.environ.get("ES_HOST", "http://elasticsearch:9200")
 ES_INDEX = "kkbox_users"
@@ -150,6 +165,89 @@ def distributed_bulk_index_to_es(df, es_host: str = ES_HOST, index_name: str = E
         print(f"Warning refreshing ES index: {e}")
 
 
+def clean_raw_kkbox_parquet_df(raw_parquet_df: DataFrame) -> DataFrame:
+    """
+    Pure PySpark distributed cleaning of raw WSDM KKBox Parquet (1,786,358 rows -> 613,684 unique msno).
+    Zero Python UDFs: uses JVM-native expm1 inverse transform, quality filters, and Window deduplication.
+    """
+    transformed = (
+        raw_parquet_df
+        .withColumn("payment_plan_days", spark_round(expm1(greatest(col("log_payment_plan_days"), lit(0.0)))).cast("int"))
+        .withColumn("plan_list_price", spark_round(expm1(greatest(col("log_plan_list_price"), lit(0.0)))).cast("int"))
+        .withColumn("actual_amount_paid", spark_round(expm1(greatest(col("log_actual_amount_paid"), lit(0.0)))).cast("int"))
+        .withColumn("tenure_days", greatest(spark_round(expm1(greatest(col("log_days_since_reg_init"), lit(0.0)))).cast("int"), lit(1)))
+        .withColumn("days_between_subs", spark_round(expm1(greatest(col("log_days_between_subs"), lit(0.0)))).cast("int"))
+    )
+
+    valid = transformed.filter(
+        col("age_at_start").between(16, 65)
+        & (col("strange_age") == 0)
+        & col("city").isNotNull()
+        & col("registered_via").isNotNull()
+        & (col("nan_days_since_reg_init") == 0)
+        & col("gender").isin("male", "female")
+        & col("payment_plan_days").between(0, 450)
+    )
+
+    # Keep latest subscription spell per unique subscriber (msno) via distributed Window
+    dedup_win = Window.partitionBy("msno").orderBy(desc("n_prev_churns"), desc("tenure_days"))
+    latest_per_msno = (
+        valid.withColumn("_rn", row_number().over(dedup_win))
+        .filter(col("_rn") == 1)
+        .drop("_rn")
+    )
+
+    return (
+        latest_per_msno
+        .withColumn("user_id", (monotonically_increasing_id() + lit(1)).cast("bigint"))
+        .withColumn("msno", col("msno").cast("string"))
+        .withColumn("city", concat(lit("City_"), col("city").cast("int").cast("string")))
+        .withColumn("age", spark_round(col("age_at_start")).cast("int"))
+        .withColumn("gender", col("gender").cast("string"))
+        .withColumn("registered_via", concat(lit("Channel_"), col("registered_via").cast("int").cast("string")))
+        .withColumn("signup_date", date_format(expr(f"date_sub(to_date('{ANCHOR_DATE_STR}'), tenure_days)"), "yyyy-MM-dd"))
+        .withColumn(
+            "subscription_type",
+            when((col("actual_amount_paid") <= 0) | (col("payment_plan_days") <= 7), lit("Free/Trial"))
+            .when(col("payment_plan_days") <= 35, lit("Monthly Standard"))
+            .when(col("payment_plan_days") <= 120, lit("Quarterly/Mid-Term"))
+            .when(col("payment_plan_days") <= 240, lit("Semi-Annual"))
+            .otherwise(lit("Annual VIP")),
+        )
+        .withColumn("discount_amount", greatest(col("plan_list_price") - col("actual_amount_paid"), lit(0)).cast("int"))
+        .withColumn("is_auto_renew", col("is_auto_renew").cast("int"))
+        .withColumn("is_cancel", col("is_cancel").cast("int"))
+        .withColumn("n_prev_churns", col("n_prev_churns").cast("int"))
+        .withColumn("survival_days", spark_round(col("event_time")).cast("int"))
+        .withColumn("is_churn", col("event_indicator").cast("int"))
+        .withColumn("subscription_status", when(col("event_indicator").cast("int") == 0, lit("Active")).otherwise(lit("Churned")))
+        .select(
+            "user_id", "msno", "city", "age", "gender", "registered_via", "signup_date",
+            "tenure_days", "payment_plan_days", "subscription_type", "plan_list_price",
+            "actual_amount_paid", "discount_amount", "is_auto_renew", "is_cancel",
+            "n_prev_churns", "days_between_subs", "survival_days", "is_churn", "subscription_status",
+        )
+    )
+
+
+def resolve_input_source(script_dir: str) -> tuple[str, str]:
+    """Prefer full 1.78M WSDM Parquet when mounted; fall back to 50k canonical CSV for quickstart."""
+    project_root = os.path.dirname(script_dir)
+    parquet_candidates = [
+        os.environ.get("RAW_PARQUET_PATH", ""),
+        "/app/data/kkbox_wsdm_real.parquet",
+        os.path.join(project_root, "data", "kkbox_wsdm_real.parquet"),
+    ]
+    for path in parquet_candidates:
+        if path and os.path.exists(path):
+            return ("parquet", path)
+
+    csv_path = os.environ.get("CSV_PATH", "/app/kkbox_real_user_behavior_50000_rows.csv")
+    if not os.path.exists(csv_path):
+        csv_path = os.path.join(script_dir, "kkbox_real_user_behavior_50000_rows.csv")
+    return ("csv", csv_path)
+
+
 def main():
     print("Initializing Spark Session with Hive ORC support (Real KKBox WSDM Dataset)...")
     spark = (
@@ -161,21 +259,31 @@ def main():
         .getOrCreate()
     )
 
-    csv_path = os.environ.get("CSV_PATH", "/app/kkbox_real_user_behavior_50000_rows.csv")
-    if not os.path.exists(csv_path):
-        csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kkbox_real_user_behavior_50000_rows.csv")
-
-    print(f"[ODS] Reading real KKBox CSV from {csv_path}...")
-    raw_df = spark.read.csv(csv_path, header=True, inferSchema=True)
-    raw_count = raw_df.count()
-    print(f"[ODS] Raw row count: {raw_count}")
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    source_kind, source_path = resolve_input_source(script_dir)
 
     spark.sql("CREATE DATABASE IF NOT EXISTS kkbox_db")
     spark.sql("USE kkbox_db")
 
-    # 1. ODS Layer (ORC format, non-destructive overwrite)
-    raw_df.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ods_kkbox_user_behavior")
-    print("[ODS] Written kkbox_db.ods_kkbox_user_behavior (ORC)")
+    if source_kind == "parquet":
+        print(f"[ODS] Reading FULL WSDM KKBox Parquet (1.78M scale) from {source_path}...")
+        raw_parquet_df = spark.read.parquet(source_path)
+        raw_count = raw_parquet_df.count()
+        print(f"[ODS] Raw Parquet row count: {raw_count:,}")
+        raw_parquet_df.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ods_kkbox_raw_parquet")
+        print("[ODS] Written kkbox_db.ods_kkbox_raw_parquet (ORC)")
+        raw_df = clean_raw_kkbox_parquet_df(raw_parquet_df)
+        cleaned_unique = raw_df.count()
+        print(f"[ODS->DWD] PySpark distributed cleaning complete: {raw_count:,} -> {cleaned_unique:,} unique msno subscribers")
+        raw_df.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ods_kkbox_user_behavior")
+        print("[ODS] Written kkbox_db.ods_kkbox_user_behavior (ORC)")
+    else:
+        print(f"[ODS] Raw 105MB Parquet not mounted; reading 50k quickstart CSV from {source_path}...")
+        raw_df = spark.read.csv(source_path, header=True, inferSchema=True)
+        raw_count = raw_df.count()
+        print(f"[ODS] Raw CSV row count: {raw_count:,}")
+        raw_df.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ods_kkbox_user_behavior")
+        print("[ODS] Written kkbox_db.ods_kkbox_user_behavior (ORC)")
 
     # 2. DWD Layer: 去重、异常过滤、财务与在网周期特征衍生、商业价值象限划分
     print("[DWD] Cleaning, deduplicating, and enriching real KKBox subscriber records...")

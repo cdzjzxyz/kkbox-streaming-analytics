@@ -29,13 +29,17 @@ jobs:
         working-directory: spark
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install ML & test dependencies
-        run: pip install fastapi httpx pydantic joblib pandas scikit-learn pytest
-      - name: Run pytest on ML service & Agent
-        run: pytest -q
+      - name: Install ML, PySpark & test dependencies
+        run: pip install fastapi httpx pydantic joblib pandas scikit-learn "pyspark>=3.5,<4.0" pytest
+      - name: Run pytest on ML service, Agent & PySpark Raw Parquet ETL
+        run: pytest -v
 
   frontend-build:
     runs-on: ubuntu-latest
