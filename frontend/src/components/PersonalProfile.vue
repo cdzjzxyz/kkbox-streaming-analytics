@@ -595,7 +595,7 @@ export default {
 .hero-status { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .status-badge {
   font-size: 0.72rem; font-weight: 700; padding: 3px 10px;
-  border-radius: 20px;
+  border-radius: 20px; white-space: nowrap; flex-shrink: 0;
 }
 .status-active { background: rgba(29,185,84,0.15); color: #34d399; border: 1px solid rgba(29,185,84,0.3); }
 .status-inactive { background: rgba(255,94,98,0.12); color: #f87171; border: 1px solid rgba(255,94,98,0.25); }
@@ -663,7 +663,7 @@ export default {
 }
 
 /* ===== 百分比排名 ===== */
-.percentile-list { display: flex; flex-direction: column; gap: 7px; padding: 2px 0; overflow-y: auto; }
+.percentile-list { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; overflow-y: auto; }
 .percentile-list::-webkit-scrollbar { display: none; }
 .percentile-list { -ms-overflow-style: none; scrollbar-width: none; }
 .percentile-row { display: flex; flex-direction: column; gap: 3px; }

@@ -254,11 +254,11 @@ export default {
               lineStyle: { color: 'rgba(255,255,255,0.16)', type: 'dashed', width: 1 },
               label: { color: '#999', fontSize: 9, position: 'insideEndTop' },
               data: [
-                { yAxis: 50, name: '50%中位线', label: { formatter: '50% 中位留存线' } },
-                { xAxis: 30, label: { formatter: '30天' } },
-                { xAxis: 90, label: { formatter: '90天' } },
-                { xAxis: 180, label: { formatter: '180天' } },
-                { xAxis: 365, label: { formatter: '365天' } }
+                { yAxis: 50, name: '50%中位线', label: { formatter: '50% 中位留存线', position: 'insideEndTop' } },
+                { xAxis: 30, label: { formatter: '30天', position: 'insideEndBottom', offset: [0, -8] } },
+                { xAxis: 90, label: { formatter: '90天', position: 'insideEndBottom', offset: [0, -8] } },
+                { xAxis: 180, label: { formatter: '180天', position: 'insideEndBottom', offset: [0, -8] } },
+                { xAxis: 365, label: { formatter: '365天', position: 'insideEndBottom', offset: [0, -8] } }
               ]
             }
           },
@@ -455,7 +455,7 @@ export default {
           itemWidth: 12,
           itemHeight: 8
         },
-        grid: { top: 32, bottom: 24, left: 42, right: 44 },
+        grid: { top: 44, bottom: 24, left: 42, right: 44 },
         xAxis: {
           type: 'category',
           data: labels,
@@ -495,7 +495,7 @@ export default {
             markArea: {
               silent: true,
               itemStyle: { color: 'rgba(29, 185, 84, 0.06)' },
-              label: { show: true, position: 'insideTop', color: '#34d399', fontSize: 9, fontWeight: 'bold' },
+              label: { show: true, position: 'top', offset: [0, -4], color: '#34d399', fontSize: 9, fontWeight: 'bold' },
               data: [[{ name: '31-90天 黄金召回窗 (51.7%)', xAxis: '31-45天' }, { xAxis: '61-90天' }]]
             }
           },
@@ -772,6 +772,7 @@ export default {
 /* KM Milestone Strip */
 .sw-milestone-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   flex-shrink: 0;
   margin-top: 4px;
@@ -780,17 +781,17 @@ export default {
 }
 
 .ms-item {
-  flex: 1;
+  flex: 1 1 200px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
-  padding: 3px 6px;
+  padding: 4px 8px;
   background: rgba(255, 255, 255, 0.03);
   border-radius: 8px;
-  font-size: 0.62rem;
+  font-size: 0.64rem;
   color: #b3b3b3;
   white-space: nowrap;
-  overflow: hidden;
 }
 .ms-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 .ms-name { color: #fff; font-weight: 700; }
