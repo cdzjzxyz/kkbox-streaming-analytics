@@ -155,7 +155,7 @@ npm run dev
 # Java 鉴权、AI 解析与 Hive 快速熔断单测（4/4 通过）
 cd backend && mvn test
 
-# Python ML 推理、局部归因、Agent 真流式、PySpark 清洗与离线数仓治理测试（11/11 通过）
+# Python ML 推理、局部归因、Agent 真流式、PySpark 清洗与离线数仓治理测试（12/12 通过）
 cd spark && pytest -v
 
 # 前端生产构建验证
@@ -170,14 +170,15 @@ cd frontend && npm run build
 
 在原有 4 层 Hive 数仓之上，新增 [spark/dw_offline_governance.py](spark/dw_offline_governance.py) 与标准调度编排：
 
-1. **SCD Type-2 拉链表（`dim_user_zipper`）**：追踪 `subscription_type / is_auto_renew / payment_plan_days / is_churn` 状态变更，支持任意历史日期 `query_zipper_as_of(date)` 点查。
-2. **Cohort 年度留存队列（`ads_cohort_retention`）**：基于 50,000 名真实订户 `signup_date` 与 `survival_days` 输出 `2005–2017` 共 13 个队列的 `M0 / M1 / M2 / M3 / M6 / M12` 留存矩阵（见 [spark/dw_advanced_analytics.json](spark/dw_advanced_analytics.json)）。
-3. **订阅 MRR 拆解与 RFM 分层**：
+1. **SCD Type-2 拉链表（`dim_user_zipper`）**：在 [spark/dw_offline_governance.py](spark/dw_offline_governance.py) 实现 `build_scd2_zipper` 与历史时点点查 `query_zipper_as_of(date)`，并在 [spark/spark_etl_process.py](spark/spark_etl_process.py) 末尾写入 Hive ORC `kkbox_db.dim_user_zipper`。
+2. **多窗口滚动特征（`dws_user_sub_nd`）与诚实消融实验**：零目标泄露构建 `tenure` 多时间窗标记（`7d/14d/30d/90d/365d`）、渠道/套餐相对消费比、滞后 1 期注册月 `3m/12m` 滚动均值及衰减比（`avg_cohort_auto_decay_3m_vs_12m = 0.9719`）。**真实消融结论**（`GBDT`，80/20 分层切分）：13 维基线 **`ROC-AUC = 0.8024 / PR-AUC = 0.9253`** vs 27 维 **`ROC-AUC = 0.8020 (-0.0004) / PR-AUC = 0.9247 (-0.0006)`**——因单快照 CSV 缺少多期逐笔交易流水，故生产模型保持更精简的 13 维特征，避免无效膨胀。
+3. **Cohort 年度留存队列（`ads_cohort_retention`）**：基于 50,000 名真实订户 `signup_date` 与 `survival_days` 输出 `2005–2017` 共 13 个队列的 `M0 / M1 / M2 / M3 / M6 / M12` 留存矩阵（见 [spark/dw_advanced_analytics.json](spark/dw_advanced_analytics.json)）。
+4. **订阅 MRR 拆解与 RFM 分层**：
    - 总 MRR **`6,160,252.08 NTD`**（`ARPU = 123.21 NTD`、`ARPPU = 154.21 NTD`、估算 `LTV = 204.13 NTD`）；留存 MRR `1,670,662.23 NTD`（自动续费稳固 `1,123,827.77`、手动高危 `546,834.45`）。
    - RFM 洞察：**成长自动续费**群体流失率仅 **`44.2%`**，而**高值待召回**（客均 `633.87 NTD`，占 `23.22%`）流失率达 **`83.14%`**。
-4. **自动数据质量门禁与金额守恒对账**（[spark/dw_dq_report.json](spark/dw_dq_report.json)）：5/5 校验全部通过——主键 `msno` 零重复、关键列空值率 `0.0%`、`ODS → DWD → DWS` 实付总额 `13,172,095.0 NTD` **误差 `0.0 NTD`**。
-5. **标准调度编排**：新增 Apache Airflow 2.9 DAG（[orchestration/dags/kkbox_offline_dw_dag.py](orchestration/dags/kkbox_offline_dw_dag.py)，支持 `dt` 回溯与失败告警）与 DolphinScheduler 工作流（[orchestration/dolphinscheduler/kkbox_dw_workflow.json](orchestration/dolphinscheduler/kkbox_dw_workflow.json)）。
-6. **API 暴露**：FastAPI 新增 `GET /dw/governance` 接口，供看板与运维直接读取 DQ 报告、Cohort 矩阵、MRR 拆解、RFM 分层与拉链表统计（当前以 API 与 JSON 报告输出，暂未新增独立前端治理页）。
+5. **自动数据质量门禁与金额守恒对账**（[spark/dw_dq_report.json](spark/dw_dq_report.json)）：5/5 校验全部通过——主键 `msno` 零重复、关键列空值率 `0.0%`、`ODS → DWD → DWS` 实付总额 `13,172,095.0 NTD` **误差 `0.0 NTD`**；`spark_etl_process.py` 末尾已接入 `msno` 唯一性与 `DWD → DWS` (`sum_actual_paid`) 守恒阻断断言。
+6. **标准调度编排**：新增 Apache Airflow 2.9 DAG（[orchestration/dags/kkbox_offline_dw_dag.py](orchestration/dags/kkbox_offline_dw_dag.py)，支持 `dt` 回溯与失败告警）与 DolphinScheduler 工作流（[orchestration/dolphinscheduler/kkbox_dw_workflow.json](orchestration/dolphinscheduler/kkbox_dw_workflow.json)）。
+7. **API 暴露**：FastAPI 新增 `GET /dw/governance` 接口，供看板与运维直接读取 DQ 报告、`dws_user_sub_nd` 消融摘要、Cohort 矩阵、MRR 拆解、RFM 分层与拉链表统计（当前以 API 与 JSON 报告输出，暂未新增独立前端治理页）。
 
 ```bash
 # 重新生成离线数仓治理报告与高级分析指标

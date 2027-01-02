@@ -487,6 +487,34 @@ def main():
     )
     ads_cohort.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.ads_signup_cohort")
 
+    # 4b. SCD Type-2 Zipper Dimension (`dim_user_zipper`) & Multi-Layer DQ Conservation Gate
+    print("[DIM] Writing SCD2 zipper snapshot to kkbox_db.dim_user_zipper...")
+    zipper_df = dwd_df.select(
+        "msno",
+        "subscription_type",
+        "is_auto_renew",
+        "payment_plan_days",
+        "is_churn",
+        lit(ANCHOR_DATE_STR).alias("start_date"),
+        lit("9999-12-31").alias("end_date"),
+        lit(1).alias("is_current"),
+        lit(1).alias("version"),
+    )
+    zipper_df.write.mode("overwrite").format("orc").saveAsTable("kkbox_db.dim_user_zipper")
+
+    print("[DQ] Running automated DWD/DWS revenue conservation & uniqueness checks...")
+    dwd_cnt = dwd_df.count()
+    dwd_distinct_msno = dwd_df.select("msno").distinct().count()
+    dwd_rev = float(dwd_df.agg(spark_sum("actual_amount_paid")).first()[0] or 0.0)
+    dws_rev = float(
+        spark.table("kkbox_db.dws_user_behavior_summary").agg(spark_sum("sum_actual_paid")).first()[0] or 0.0
+    )
+    if dwd_cnt != dwd_distinct_msno:
+        raise RuntimeError(f"DQ FAIL: duplicate msno detected in DWD ({dwd_cnt} rows vs {dwd_distinct_msno} distinct)")
+    if abs(dwd_rev - dws_rev) > 1.0:
+        raise RuntimeError(f"DQ FAIL: revenue conservation mismatch DWD={dwd_rev:.2f} vs DWS={dws_rev:.2f}")
+    print(f"[DQ] PASS: rows={dwd_cnt}, unique_msno={dwd_distinct_msno}, DWD/DWS revenue={dwd_rev:.2f} NTD")
+
     # 5. Distributed sync of cleaned DWD detail rows (canonical 20 columns) to Elasticsearch
     es_cols = [
         "user_id", "msno", "city", "age", "gender", "registered_via", "signup_date",
