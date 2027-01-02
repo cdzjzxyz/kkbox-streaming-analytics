@@ -14,9 +14,15 @@
 
 ## 界面预览
 
+### 1. 全平台数据大盘（50,000 名真实 WSDM 商业订户）
 ![KKBox Pulse 全平台数据大盘](docs/screenshots/kkbox-dashboard.png)
 
 > Obsidian Minimal 暗色工作台：50,000 名真实商业订户 KPI、套餐层级分布、注册渠道流失象限与实时业务洞察。
+
+### 2. 防泄露流失预警、单样本局部边际归因与 K-Means 价值分群
+![KKBox Pulse 算法实时预测与边际归因](docs/screenshots/kkbox-prediction.png)
+
+> FastAPI 实时推理（Random Forest 流失风险 + GBDT 自动续费意愿 + K-Means 商业分群）、单样本介入式局部归因 Top 因子与特征偏差雷达对比。
 
 ---
 
