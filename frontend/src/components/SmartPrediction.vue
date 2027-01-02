@@ -533,7 +533,7 @@ export default {
       const cp = result.value.churn.churn_risk_probability
       const ap = result.value.conversion.conversion_probability
       if (cp >= 0.7) {
-        list.push({ type: 'danger', title: '高危商业流失警报', content: `零泄露 GBDT 预测流失风险达 ${(cp * 100).toFixed(1)}%。建议在账期结束前 7 天推送续费立减券。` })
+        list.push({ type: 'danger', title: '高危商业流失警报', content: `零泄露 Random Forest 预测流失风险达 ${(cp * 100).toFixed(1)}%。建议在账期结束前 7 天推送续费立减券。` })
       }
       if (form.value.is_auto_renew === 0) {
         list.push({ type: 'success', title: '自动续费签约引导', content: `该订户当前为手动续费，结账前签约意愿评估 ${(ap * 100).toFixed(1)}%。开启自动续费可使同类客群流失率从 86.6% 降至 56.0%。` })
