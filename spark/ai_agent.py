@@ -2,9 +2,9 @@
 KKBox AI Analytics Agent Module (Function Calling + SSE Streaming + Circuit Breaker)
 ====================================================================================
 将原本静态拼接全盘 KPI 的单次 Prompt，升级为基于 OpenAI/DeepSeek Function Calling 的按需工具调用引擎：
-1. 注册 3 个真实业务工具：大盘/分渠道 KPI 查询、实时 GBDT 流失风险预测、模型基线与 OOT 评估报告查询。
-2. 支持最大步数熔断 (MAX_TOOL_ROUNDS=3)、单步耗时追踪 (trace) 与 SSE 流式响应。
-3. 未配置 DEEPSEEK_API_KEY 时自动降级至本地工具路由引擎，便于本地离线调试与复现。
+1. 注册 3 个真实业务工具：大盘/分渠道 KPI 查询、实时 Random Forest 流失风险预测、模型基线与 OOT 评估报告查询。
+2. 支持最大步数熔断 (MAX_TOOL_ROUNDS=3)、单步耗时追踪 (trace) 与真 SSE 流式响应。
+3. 未配置 LLM_API_KEY / DEEPSEEK_API_KEY 时自动降级至本地工具路由引擎，便于本地离线调试与复现。
 """
 
 import json

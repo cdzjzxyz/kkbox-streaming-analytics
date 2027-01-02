@@ -3,14 +3,19 @@ package com.kkbox.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 大盘指标服务层 (真实 WSDM KKBox 商业流媒体数据集)：
@@ -21,6 +26,14 @@ import java.util.Map;
 public class HiveMetricsService {
 
     private static final Logger log = LoggerFactory.getLogger(HiveMetricsService.class);
+    private static final long HIVE_COOLDOWN_MS = 60_000L;
+    private static final int HIVE_TCP_PROBE_TIMEOUT_MS = 150;
+    private static final Pattern HIVE_URL_PATTERN = Pattern.compile("jdbc:hive2://([^:/]+):(\\d+)");
+
+    @Value("${spring.datasource.url:jdbc:hive2://localhost:10009/kkbox_db}")
+    private String hiveJdbcUrl = "jdbc:hive2://localhost:10009/kkbox_db";
+
+    private volatile long hiveUnavailableUntilMs = 0L;
 
     @Autowired(required = false)
     private JdbcTemplate jdbcTemplate;
@@ -109,18 +122,56 @@ public class HiveMetricsService {
 
     @CacheEvict(value = "metrics", allEntries = true)
     public void evictAllCaches() {
+        this.hiveUnavailableUntilMs = 0L;
         log.info("Evicted all cached metrics.");
     }
 
-    private List<Map<String, Object>> queryHiveSafe(String sql) {
+    public static InetSocketAddress parseHiveHostPort(String jdbcUrl) {
+        if (jdbcUrl != null) {
+            Matcher m = HIVE_URL_PATTERN.matcher(jdbcUrl.trim());
+            if (m.find()) {
+                try {
+                    return new InetSocketAddress(m.group(1), Integer.parseInt(m.group(2)));
+                } catch (NumberFormatException ignored) {
+                    // fall through to default
+                }
+            }
+        }
+        return new InetSocketAddress("localhost", 10009);
+    }
+
+    private boolean isHiveEndpointReachable() {
+        InetSocketAddress endpoint = parseHiveHostPort(hiveJdbcUrl);
+        try (Socket socket = new Socket()) {
+            socket.connect(endpoint, HIVE_TCP_PROBE_TIMEOUT_MS);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public List<Map<String, Object>> queryHiveSafe(String sql) {
         if (jdbcTemplate == null) {
+            return Collections.emptyList();
+        }
+        long now = System.currentTimeMillis();
+        if (now < hiveUnavailableUntilMs) {
+            return Collections.emptyList();
+        }
+        if (!isHiveEndpointReachable()) {
+            hiveUnavailableUntilMs = now + HIVE_COOLDOWN_MS;
+            InetSocketAddress ep = parseHiveHostPort(hiveJdbcUrl);
+            log.info("HiveServer2 ({}:{}) unreachable — fast-failing to Elasticsearch for {}s",
+                    ep.getHostString(), ep.getPort(), HIVE_COOLDOWN_MS / 1000);
             return Collections.emptyList();
         }
         try {
             List<Map<String, Object>> result = jdbcTemplate.queryForList(sql);
             return result != null ? result : Collections.emptyList();
         } catch (Exception e) {
-            log.warn("Hive query failed (falling back to ES aggregation): {}", e.getMessage());
+            hiveUnavailableUntilMs = System.currentTimeMillis() + HIVE_COOLDOWN_MS;
+            log.warn("Hive query failed (falling back to ES aggregation for {}s): {}",
+                    HIVE_COOLDOWN_MS / 1000, e.getMessage());
             return Collections.emptyList();
         }
     }

@@ -24,6 +24,11 @@
 
 > FastAPI 实时推理（Random Forest 流失风险 + GBDT 自动续费意愿 + K-Means 商业分群）、单样本介入式局部归因 Top 因子与特征偏差雷达对比。
 
+### 3. DeepInsight AI 真流式 Function Calling 与 Markdown 表格洞察
+![KKBox DeepInsight AI 真流式智能助手](docs/screenshots/kkbox-ai-drawer.png)
+
+> 端到端真 SSE 流式输出（`stream=True` + Function Calling 3 工具实时耗时追踪）与完整 GFM Markdown 标题/表格渲染，支持统一 `.env` 接入硅基流动 / DeepSeek / OpenAI 兼容模型。
+
 ---
 
 ## 1. 真实商业数据源与防目标泄露
@@ -88,8 +93,8 @@ WSDM 2017 KKBox 原始商业 Parquet (1,786,358 条真实订阅记录)
 │   ├── spark_ml_train.py              # 防泄露模型训练、基线对比与 OOT 评估
 │   ├── pyspark_mllib_train.py         # PySpark MLlib 分布式训练基准对比
 │   ├── ml_service.py                  # FastAPI 模型推理与局部归因服务 (:5000)
-│   ├── ai_agent.py                    # DeepInsight Function Calling + SSE Agent（ES 聚合优先）
-│   └── tests/test_ml_and_agent.py     # pytest 自动化测试（4 项核心用例）
+│   ├── ai_agent.py                    # DeepInsight Function Calling + 真 SSE 流式 Agent（ES 聚合优先）
+│   └── tests/test_ml_and_agent.py     # pytest 自动化测试（6 项核心用例，含真流式工具调用单测）
 ├── docker/                      # Hadoop / Hive / Spark / Elasticsearch / ML 容器编排
 ├── scripts/start_backend.bat    # Windows 后端一键编译启动脚本
 ├── .github/workflows/ci.yml     # GitHub Actions CI（Maven JUnit + pytest + Vite Build）
@@ -102,7 +107,7 @@ WSDM 2017 KKBox 原始商业 Parquet (1,786,358 条真实订阅记录)
 ## 4. 快速启动与复现
 
 ### (1) 环境变量配置
-参考 [.env.example](.env.example) 配置可选环境变量（未配置 `DEEPSEEK_API_KEY` 时 AI 助手自动降级为本地真实数据工具路由）：
+参考 [.env.example](.env.example) 在根目录配置 `.env`（兼容 OpenAI 协议的 `LLM_API_KEY / LLM_BASE_URL / LLM_MODEL`，与 `FinSight-Agent` 及历史 `DEEPSEEK_*` 通用；未配置时自动降级为本地真实数据工具路由）：
 ```powershell
 copy .env.example .env
 ```
@@ -141,10 +146,10 @@ npm run dev
 ## 5. 自动化测试与 CI
 
 ```bash
-# Java 鉴权与 AI 解析单测（3/3 通过）
+# Java 鉴权、AI 解析与 Hive 快速熔断单测（4/4 通过）
 cd backend && mvn test
 
-# Python ML 推理、局部归因、Agent ES 聚合与 PySpark 原始 Parquet 清洗测试（6/6 通过）
+# Python ML 推理、局部归因、Agent 真流式与 PySpark 原始 Parquet 清洗测试（7/7 通过）
 cd spark && pytest -v
 
 # 前端生产构建验证

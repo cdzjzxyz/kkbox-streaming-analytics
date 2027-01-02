@@ -3,9 +3,13 @@ package com.kkbox;
 import com.kkbox.controller.AiChatController;
 import com.kkbox.security.JwtUtil;
 import com.kkbox.security.PasswordUtil;
+import com.kkbox.service.HiveMetricsService;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.net.InetSocketAddress;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -51,5 +55,25 @@ class SecurityAndAiUnitTests {
         String reply = controller.parseReplyContent(json);
         assertEquals("流失率为 30.07%\n建议优化推荐", reply);
         assertNull(controller.parseReplyContent("{\"error\": \"bad request\"}"));
+    }
+
+    @Test
+    void testHiveCircuitBreakerFastFailsWhenUnreachable() {
+        InetSocketAddress parsed = HiveMetricsService.parseHiveHostPort("jdbc:hive2://hive-server:10010/kkbox_db");
+        assertEquals("hive-server", parsed.getHostString());
+        assertEquals(10010, parsed.getPort());
+
+        HiveMetricsService svc = new HiveMetricsService();
+        ReflectionTestUtils.setField(svc, "hiveJdbcUrl", "jdbc:hive2://127.0.0.1:19999/kkbox_db");
+        ReflectionTestUtils.setField(svc, "jdbcTemplate", new JdbcTemplate());
+
+        long t0 = System.nanoTime();
+        List<Map<String, Object>> r1 = svc.queryHiveSafe("SELECT 1");
+        List<Map<String, Object>> r2 = svc.queryHiveSafe("SELECT 1");
+        long elapsedMs = (System.nanoTime() - t0) / 1_000_000L;
+
+        assertTrue(r1.isEmpty());
+        assertTrue(r2.isEmpty());
+        assertTrue(elapsedMs < 2000L, "Unreachable Hive should fast-fail via TCP probe & cooldown, took " + elapsedMs + "ms");
     }
 }

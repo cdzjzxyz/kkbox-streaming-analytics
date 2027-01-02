@@ -396,7 +396,7 @@ public class AiChatController {
             } else {
                 sb.append("1. **提示**：暂未连接到 Hive/ES 数据源，请先启动容器集群并执行 ETL 跑批。\n");
             }
-            sb.append("2. 你可以继续问我：**「KM 生存曲线与回流窗口规律」**、**「模型基线与 OOT 验证指标」** 或 **「如何提升自动续费签约率」**（启动 FastAPI 微服务并配置 `DEEPSEEK_API_KEY` 即可启用 Function Calling 与 SSE 流式问答）。");
+            sb.append("2. 你可以继续问我：**「KM 生存曲线与回流窗口规律」**、**「模型基线与 OOT 验证指标」** 或 **「如何提升自动续费签约率」**（启动 FastAPI 微服务并在 `.env` 中配置 `LLM_API_KEY` 即可启用 Function Calling 与真 SSE 流式问答）。");
         }
         return sb.toString();
     }

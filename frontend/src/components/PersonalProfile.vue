@@ -60,7 +60,7 @@
               <div class="chip"><span class="chip-k">自动续费</span><span class="chip-v" :class="userData.is_auto_renew === 1 ? 'accent-green' : 'accent-red'">{{ userData.is_auto_renew === 1 ? '✓ 已开启' : '✗ 手动续费' }}</span></div>
               <div class="chip"><span class="chip-k">套餐标价 / 优惠</span><span class="chip-v">{{ userData.plan_list_price }} / -{{ userData.discount_amount }} NTD</span></div>
               <div class="chip" v-if="mlDiag">
-                <span class="chip-k">GBDT 流失风险</span>
+                <span class="chip-k">Random Forest 流失风险</span>
                 <span class="chip-v" :class="mlDiag.riskLevel === 'High' ? 'accent-red' : 'accent-green'">
                   {{ (mlDiag.churnProb * 100).toFixed(1) }}% ({{ translateRisk(mlDiag.riskLevel) }})
                 </span>
