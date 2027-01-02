@@ -375,6 +375,25 @@ def ai_chat_stream(req: AiChatRequest):
     )
 
 
+@app.get("/dw/governance")
+def dw_governance_summary():
+    """Expose offline DW DQ reconciliation report, SCD2 zipper stats, Cohort retention, MRR bridge & RFM tiers."""
+    dq_path = os.path.join(MODEL_DIR, "dw_dq_report.json")
+    adv_path = os.path.join(MODEL_DIR, "dw_advanced_analytics.json")
+    dq = {}
+    adv = {}
+    if os.path.exists(dq_path):
+        with open(dq_path, "r", encoding="utf-8") as f:
+            dq = json.load(f)
+    if os.path.exists(adv_path):
+        with open(adv_path, "r", encoding="utf-8") as f:
+            adv = json.load(f)
+    if not dq or not adv:
+        from dw_offline_governance import generate_governance_artifacts
+        dq, adv = generate_governance_artifacts()
+    return {"dq_report": dq, "analytics": adv}
+
+
 @app.get("/health")
 def health():
     return {

@@ -1,0 +1,54 @@
+{
+  "name": "kkbox_offline_dw_daily",
+  "description": "KKBox 音乐流媒体离线数仓 T+1 编排工作流（ODS/DWD -> DQ 守恒门禁 -> SCD2 拉链表 -> Cohort/MRR -> ES 同步 & ML 重训）",
+  "schedule": "0 0 3 * * ? *",
+  "timezone": "Asia/Shanghai",
+  "tenant": "default",
+  "tasks": [
+    {
+      "code": 1001,
+      "name": "ods_to_dwd_spark_etl",
+      "taskType": "SHELL",
+      "command": "spark-submit --master spark://spark-master:7077 /app/spark_etl_process.py --dt ${biz_date}",
+      "failRetryTimes": 2,
+      "failRetryInterval": 5,
+      "deps": []
+    },
+    {
+      "code": 1002,
+      "name": "dq_conservation_gate",
+      "taskType": "PYTHON",
+      "command": "python -c \"from dw_offline_governance import generate_governance_artifacts; dq,_=generate_governance_artifacts(); assert dq['passed'], dq\"",
+      "failRetryTimes": 1,
+      "failRetryInterval": 2,
+      "deps": [1001]
+    },
+    {
+      "code": 1003,
+      "name": "dim_user_zipper_scd2_and_cohort_mrr",
+      "taskType": "PYTHON",
+      "command": "python /app/dw_offline_governance.py",
+      "failRetryTimes": 2,
+      "failRetryInterval": 3,
+      "deps": [1002]
+    },
+    {
+      "code": 1004,
+      "name": "es_bulk_sync",
+      "taskType": "SHELL",
+      "command": "python /app/load_kkbox_to_es.py",
+      "failRetryTimes": 2,
+      "failRetryInterval": 3,
+      "deps": [1003]
+    },
+    {
+      "code": 1005,
+      "name": "spark_ml_train",
+      "taskType": "SHELL",
+      "command": "python /app/spark_ml_train.py",
+      "failRetryTimes": 1,
+      "failRetryInterval": 5,
+      "deps": [1003]
+    }
+  ]
+}
