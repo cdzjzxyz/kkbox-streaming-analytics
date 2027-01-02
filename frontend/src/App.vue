@@ -105,6 +105,7 @@ import DataManagement from './components/DataManagement.vue'
 import LoginRegister from './components/LoginRegister.vue'
 import PersonalProfile from './components/PersonalProfile.vue'
 import AiAssistant from './components/AiAssistant.vue'
+import DwGovernance from './components/DwGovernance.vue'
 
 export default {
   name: 'App',
@@ -115,7 +116,8 @@ export default {
     DataManagement,
     LoginRegister,
     PersonalProfile,
-    AiAssistant
+    AiAssistant,
+    DwGovernance
   },
   setup() {
     const isLoggedIn = ref(localStorage.getItem('isLoggedIn') === 'true' && !!localStorage.getItem('authToken'))
@@ -142,6 +144,7 @@ export default {
       { id: 'analytics', name: '全平台数据大盘', shortName: '数据大盘', adminOnly: false },
       { id: 'search', name: '订户画像检索', shortName: '画像检索', adminOnly: false },
       { id: 'predict', name: '算法实时预测', shortName: '流失预测', adminOnly: false },
+      { id: 'governance', name: '离线数仓治理看板', shortName: '数仓治理', adminOnly: false },
       { id: 'profile', name: '订户个人中心', shortName: '个人画像', adminOnly: false },
       { id: 'data', name: 'Elasticsearch 数据管理', shortName: '数据管理', adminOnly: true }
     ]
@@ -155,6 +158,7 @@ export default {
         case 'analytics': return PlatformAnalytics
         case 'search': return UserSearch
         case 'predict': return SmartPrediction
+        case 'governance': return DwGovernance
         case 'data': return DataManagement
         default: return PlatformAnalytics
       }

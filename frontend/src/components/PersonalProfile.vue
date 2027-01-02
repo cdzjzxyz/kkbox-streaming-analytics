@@ -416,7 +416,7 @@ export default {
           yAxis: { show: false, max: Math.ceil(maxCount * 1.15) },
           series: [
             { type: 'line', data: points, smooth: 0.35, symbol: 'circle', symbolSize: 4, areaStyle: { color: 'rgba(0,210,255,0.22)' }, lineStyle: { color: '#60a5fa', width: 2 } },
-            { type: 'scatter', data: [[u.age, Math.round(maxCount * 0.14)]], symbol: 'pin', symbolSize: 36, itemStyle: { color: '#34d399' }, label: { show: true, formatter: `我\n${u.age}岁`, color: '#fff', fontSize: 9, fontWeight: 'bold' }, markLine: { silent: true, data: [{ xAxis: u.age }], lineStyle: { color: '#34d399', type: 'dashed' }, label: { show: false } } }
+            { type: 'scatter', data: [[u.age, Math.round(maxCount * 0.22)]], symbol: 'circle', symbolSize: 10, itemStyle: { color: '#34d399', borderColor: '#09090b', borderWidth: 2 }, label: { show: true, position: 'top', distance: 8, formatter: `我 · ${u.age}岁`, color: '#34d399', fontSize: 10, fontWeight: 'bold' }, markLine: { silent: true, data: [{ xAxis: u.age }], lineStyle: { color: '#34d399', type: 'dashed' }, label: { show: false } } }
           ]
         })
         charts.push(c)

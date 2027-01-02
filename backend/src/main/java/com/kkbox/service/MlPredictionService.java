@@ -69,6 +69,45 @@ public class MlPredictionService {
         return loadLocalModelMetricsFallback();
     }
 
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getDwGovernance() {
+        try {
+            Map<String, Object> res = restTemplate.getForObject(mlServiceUrl + "/dw/governance", Map.class);
+            if (res != null && !res.isEmpty()) {
+                return res;
+            }
+        } catch (Exception e) {
+            log.warn("ML service /dw/governance unreachable ({}), falling back to local JSON reports", e.getMessage());
+        }
+        return loadLocalGovernanceFallback();
+    }
+
+    private Map<String, Object> loadLocalGovernanceFallback() {
+        Path[] candidates = new Path[]{
+                Paths.get("../spark"),
+                Paths.get("spark")
+        };
+        for (Path dir : candidates) {
+            Path dqFile = dir.resolve("dw_dq_report.json");
+            Path anaFile = dir.resolve("dw_advanced_analytics.json");
+            if (Files.exists(dqFile) && Files.exists(anaFile)) {
+                try {
+                    Map<String, Object> dq = objectMapper.readValue(
+                            Files.readAllBytes(dqFile), new TypeReference<Map<String, Object>>() {});
+                    Map<String, Object> ana = objectMapper.readValue(
+                            Files.readAllBytes(anaFile), new TypeReference<Map<String, Object>>() {});
+                    Map<String, Object> out = new java.util.LinkedHashMap<>();
+                    out.put("dq_report", dq);
+                    out.put("analytics", ana);
+                    return out;
+                } catch (Exception ex) {
+                    log.error("Failed reading local governance JSON reports: {}", ex.getMessage());
+                }
+            }
+        }
+        return Collections.emptyMap();
+    }
+
     private Map<String, Object> loadLocalModelMetricsFallback() {
         Path[] candidates = new Path[]{
                 Paths.get("../spark/model_metrics.json"),

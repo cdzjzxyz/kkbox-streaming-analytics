@@ -29,6 +29,11 @@
 
 > 端到端真 SSE 流式输出（`stream=True` + Function Calling 3 工具实时耗时追踪）与完整 GFM Markdown 标题/表格渲染，支持统一 `.env` 接入硅基流动 / DeepSeek / OpenAI 兼容模型。
 
+### 4. 离线数仓治理看板（SCD2 / `dws_user_sub_nd` 消融 / Cohort / MRR / RFM / DQ 5/5）
+![KKBox Pulse 离线数仓治理看板](docs/screenshots/kkbox-governance.png)
+
+> 侧边栏直达 `数仓治理`（经 Spring Boot `/api/predict/dw-governance` 代理 FastAPI `/dw/governance`，支持本地 JSON 降级），完整可视化 MRR 收入桥、RFM 分层流失率、`dws_user_sub_nd` 诚实消融对比、DQ 5/5 校验门禁与 2005–2017 Cohort 留存热力表。
+
 ---
 
 ## 1. 真实商业数据源与防目标泄露
@@ -178,7 +183,7 @@ cd frontend && npm run build
    - RFM 洞察：**成长自动续费**群体流失率仅 **`44.2%`**，而**高值待召回**（客均 `633.87 NTD`，占 `23.22%`）流失率达 **`83.14%`**。
 5. **自动数据质量门禁与金额守恒对账**（[spark/dw_dq_report.json](spark/dw_dq_report.json)）：5/5 校验全部通过——主键 `msno` 零重复、关键列空值率 `0.0%`、`ODS → DWD → DWS` 实付总额 `13,172,095.0 NTD` **误差 `0.0 NTD`**；`spark_etl_process.py` 末尾已接入 `msno` 唯一性与 `DWD → DWS` (`sum_actual_paid`) 守恒阻断断言。
 6. **标准调度编排**：新增 Apache Airflow 2.9 DAG（[orchestration/dags/kkbox_offline_dw_dag.py](orchestration/dags/kkbox_offline_dw_dag.py)，支持 `dt` 回溯与失败告警）与 DolphinScheduler 工作流（[orchestration/dolphinscheduler/kkbox_dw_workflow.json](orchestration/dolphinscheduler/kkbox_dw_workflow.json)）。
-7. **API 暴露**：FastAPI 新增 `GET /dw/governance` 接口，供看板与运维直接读取 DQ 报告、`dws_user_sub_nd` 消融摘要、Cohort 矩阵、MRR 拆解、RFM 分层与拉链表统计（当前以 API 与 JSON 报告输出，暂未新增独立前端治理页）。
+7. **API 与前端治理看板**：FastAPI 暴露 `GET /dw/governance`，Spring Boot 新增 `/api/predict/dw-governance` 代理（带本地 JSON 降级），Vue 3 侧边栏新增 **`数仓治理`** 看板（[frontend/src/components/DwGovernance.vue](frontend/src/components/DwGovernance.vue)），可视化 MRR 拆解、RFM 分层、`dws_user_sub_nd` 消融、DQ 门禁与 2005–2017 Cohort 留存热力表。
 
 ```bash
 # 重新生成离线数仓治理报告与高级分析指标

@@ -293,10 +293,10 @@ export default {
                 `渠道订户: <strong>${d.users.toLocaleString()}</strong> 人`
             }
           },
-          legend: { textStyle: { color: '#b3b3b3', fontSize: 8 }, bottom: '1%', itemWidth: 8, itemHeight: 8 },
-          grid: { top: '14%', bottom: '20%', left: '10%', right: '10%', containLabel: true },
+          legend: { textStyle: { color: '#b3b3b3', fontSize: 8 }, bottom: '0%', itemWidth: 8, itemHeight: 8 },
+          grid: { top: '14%', bottom: '26%', left: '10%', right: '10%', containLabel: true },
           xAxis: {
-            type: 'value', name: '自动续费率 (%)', nameGap: 20, nameLocation: 'middle',
+            type: 'value', name: '自动续费率 (%)', nameGap: 16, nameLocation: 'middle',
             nameTextStyle: { color: '#34d399', fontSize: 8 },
             splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } },
             axisLabel: { color: '#b3b3b3', fontSize: 8 }, min: 0, max: 105
