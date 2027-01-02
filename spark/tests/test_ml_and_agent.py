@@ -84,3 +84,26 @@ def test_ml_service_ai_chat_endpoint():
         body = resp.json()
         assert body.get("reply")
         assert isinstance(body.get("trace"), list)
+        assert "| 注册渠道 |" in body["reply"]
+
+
+def test_llm_config_compatible_with_finsight_agent(monkeypatch):
+    from ai_agent import normalize_chat_completions_url, resolve_llm_config
+
+    assert normalize_chat_completions_url("https://api.deepseek.com") == "https://api.deepseek.com/chat/completions"
+    assert (
+        normalize_chat_completions_url("https://api.siliconflow.cn/v1/")
+        == "https://api.siliconflow.cn/v1/chat/completions"
+    )
+    assert (
+        normalize_chat_completions_url("https://api.deepseek.com/chat/completions")
+        == "https://api.deepseek.com/chat/completions"
+    )
+
+    monkeypatch.setenv("LLM_API_KEY", "sk-test-shared-key")
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.siliconflow.cn/v1")
+    monkeypatch.setenv("LLM_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash")
+    key, url, model = resolve_llm_config()
+    assert key == "sk-test-shared-key"
+    assert url == "https://api.siliconflow.cn/v1/chat/completions"
+    assert model == "deepseek-ai/DeepSeek-V4.1-Flash"
