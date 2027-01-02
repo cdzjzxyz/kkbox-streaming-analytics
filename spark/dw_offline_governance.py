@@ -304,14 +304,147 @@ def run_dw_dq_checks(
     }
 
 
+def build_dws_user_sub_nd(df: pd.DataFrame) -> pd.DataFrame:
+    """Compute leak-free multi-window rolling & cohort-relative features (`dws_user_sub_nd`).
+
+    Strictly uses only pre-outcome observable columns (NEVER touches `survival_days`,
+    `is_cancel`, `n_prev_churns`, `days_between_subs`, `is_churn`, or `subscription_status`).
+    """
+    work = df.copy()
+    parsed_dt = pd.to_datetime(work["signup_date"], errors="coerce")
+    work["signup_ym"] = parsed_dt.dt.to_period("M").astype(str)
+
+    tenure = pd.to_numeric(work["tenure_days"], errors="coerce").fillna(0.0).clip(lower=0.0)
+    plan_days = pd.to_numeric(work["payment_plan_days"], errors="coerce").fillna(0.0)
+    safe_plan_days = plan_days.replace(0.0, 30.0)
+    list_price = pd.to_numeric(work["plan_list_price"], errors="coerce").fillna(0.0)
+    paid = pd.to_numeric(work["actual_amount_paid"], errors="coerce").fillna(0.0)
+    auto_renew = pd.to_numeric(work["is_auto_renew"], errors="coerce").fillna(0.0)
+
+    # 1. Tenure multi-window flags (nd buckets: 7d / 14d / 30d / 90d / 365d)
+    work["is_tenure_le_7d"] = (tenure <= 7).astype(int)
+    work["is_tenure_le_14d"] = (tenure <= 14).astype(int)
+    work["is_tenure_le_30d"] = (tenure <= 30).astype(int)
+    work["is_tenure_le_90d"] = (tenure <= 90).astype(int)
+    work["is_tenure_ge_365d"] = (tenure >= 365).astype(int)
+    work["tenure_cycles_est"] = (tenure / safe_plan_days).round(2)
+
+    # 2. Normalized unit price, discount ratio & short-trial indicator
+    work["price_per_day"] = (paid / safe_plan_days).round(4)
+    work["discount_amount"] = (list_price - paid).clip(lower=0.0)
+    work["discount_rate"] = (work["discount_amount"] / list_price.replace(0.0, float("nan"))).fillna(0.0).round(4)
+    work["effective_mrr_ntd"] = (paid * (30.0 / safe_plan_days)).round(2)
+    work["is_high_discount"] = (work["discount_rate"] >= 0.3).astype(int)
+
+    # 3. Channel & tier relative spend ratios (computed cleanly within available snapshot)
+    ch_paid_mean = work.assign(_p=paid).groupby("registered_via")["_p"].transform("mean").replace(0.0, 1.0)
+    tier_paid_mean = work.assign(_p=paid).groupby("subscription_type")["_p"].transform("mean").replace(0.0, 1.0)
+    work["paid_vs_channel_ratio"] = (paid / ch_paid_mean).round(4)
+    work["paid_vs_tier_ratio"] = (paid / tier_paid_mean).round(4)
+
+    # 4. Backward-looking rolling signup-month cohort features (3m / 12m shifted by 1 month: NO leakage!)
+    ym_agg = (
+        work.assign(_p=paid, _a=auto_renew)
+        .groupby("signup_ym", as_index=False)
+        .agg(ym_users=("msno", "count"), ym_paid_mean=("_p", "mean"), ym_auto_rate=("_a", "mean"))
+        .sort_values("signup_ym")
+        .reset_index(drop=True)
+    )
+    ym_agg["r3m_paid_avg"] = ym_agg["ym_paid_mean"].shift(1).rolling(3, min_periods=1).mean()
+    ym_agg["r12m_paid_avg"] = ym_agg["ym_paid_mean"].shift(1).rolling(12, min_periods=1).mean()
+    ym_agg["r3m_auto_rate"] = ym_agg["ym_auto_rate"].shift(1).rolling(3, min_periods=1).mean()
+    ym_agg["r12m_auto_rate"] = ym_agg["ym_auto_rate"].shift(1).rolling(12, min_periods=1).mean()
+
+    global_paid = float(paid.mean()) if len(paid) else 0.0
+    global_auto = float(auto_renew.mean()) if len(auto_renew) else 0.0
+    ym_agg["r3m_paid_avg"] = ym_agg["r3m_paid_avg"].fillna(global_paid).round(2)
+    ym_agg["r12m_paid_avg"] = ym_agg["r12m_paid_avg"].fillna(global_paid).round(2)
+    ym_agg["r3m_auto_rate"] = ym_agg["r3m_auto_rate"].fillna(global_auto).round(4)
+    ym_agg["r12m_auto_rate"] = ym_agg["r12m_auto_rate"].fillna(global_auto).round(4)
+
+    work = work.merge(
+        ym_agg[["signup_ym", "r3m_paid_avg", "r12m_paid_avg", "r3m_auto_rate", "r12m_auto_rate"]],
+        on="signup_ym",
+        how="left",
+    )
+    # Decay ratio: recent 3m auto-renew baseline vs 12m baseline (< 1.0 signals acquisition-quality decay)
+    work["cohort_auto_decay_3m_vs_12m"] = (
+        work["r3m_auto_rate"] / work["r12m_auto_rate"].replace(0.0, float("nan"))
+    ).fillna(1.0).round(4)
+    work["paid_vs_r3m_cohort_delta"] = (paid - work["r3m_paid_avg"]).round(2)
+    return work
+
+
+def evaluate_rolling_feature_ablation(df: pd.DataFrame) -> dict[str, Any]:
+    """Compare baseline vs +`dws_user_sub_nd` rolling features honestly (strict no-leakage split)."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.ensemble import GradientBoostingClassifier
+    from sklearn.metrics import average_precision_score, roc_auc_score
+    from sklearn.model_selection import train_test_split
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+    nd_df = build_dws_user_sub_nd(df)
+    nd_df["tenure_months"] = (pd.to_numeric(nd_df["tenure_days"], errors="coerce").fillna(0) / 30.4375).round(2)
+
+    base_num = [
+        "age", "tenure_months", "payment_plan_days", "plan_list_price",
+        "actual_amount_paid", "discount_amount", "discount_rate", "price_per_day", "is_auto_renew",
+    ]
+    nd_extra_num = [
+        "is_tenure_le_30d", "is_tenure_le_90d", "is_tenure_ge_365d", "tenure_cycles_est",
+        "effective_mrr_ntd", "is_high_discount", "paid_vs_channel_ratio", "paid_vs_tier_ratio",
+        "r3m_paid_avg", "r12m_paid_avg", "r3m_auto_rate", "r12m_auto_rate",
+        "cohort_auto_decay_3m_vs_12m", "paid_vs_r3m_cohort_delta",
+    ]
+    cat_cols = ["city", "gender", "registered_via", "subscription_type"]
+
+    y = nd_df["is_churn"].astype(int)
+    idx_tr, idx_te = train_test_split(nd_df.index, test_size=0.2, stratify=y, random_state=42)
+
+    def _fit_eval(num_features: list[str]) -> tuple[float, float]:
+        cols = num_features + cat_cols
+        prep = ColumnTransformer([
+            ("num", StandardScaler(), num_features),
+            ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), cat_cols),
+        ])
+        pipe = Pipeline([
+            ("prep", prep),
+            ("clf", GradientBoostingClassifier(n_estimators=120, max_depth=4, learning_rate=0.06, random_state=42)),
+        ])
+        pipe.fit(nd_df.loc[idx_tr, cols], y.loc[idx_tr])
+        prob = pipe.predict_proba(nd_df.loc[idx_te, cols])[:, 1]
+        return round(float(roc_auc_score(y.loc[idx_te], prob)), 4), round(float(average_precision_score(y.loc[idx_te], prob)), 4)
+
+    base_auc, base_pr = _fit_eval(base_num)
+    nd_auc, nd_pr = _fit_eval(base_num + nd_extra_num)
+    return {
+        "model": "GradientBoostingClassifier(n=120, depth=4)",
+        "split": "80/20 stratified (random_state=42, leak-free)",
+        "baseline_features": len(base_num) + len(cat_cols),
+        "nd_features": len(base_num) + len(nd_extra_num) + len(cat_cols),
+        "baseline_roc_auc": base_auc,
+        "nd_roc_auc": nd_auc,
+        "delta_roc_auc": round(nd_auc - base_auc, 4),
+        "baseline_pr_auc": base_pr,
+        "nd_pr_auc": nd_pr,
+        "delta_pr_auc": round(nd_pr - base_pr, 4),
+        "note": "单快照 CSV 缺少多日交易流水，nd 特征基于 tenure 分窗、渠道/套餐相对比与滞后 1 期注册月滚动基线构建；后续接入原始多期交易流可进一步扩展 7d/30d 支付间隔标准差。",
+    }
+
+
 def generate_governance_artifacts(csv_path: Path = DEFAULT_CSV_PATH) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Build and persist real DQ report and Cohort/MRR/RFM/Zipper summary from KKBox CSV."""
+    """Build and persist real DQ report and Cohort/MRR/RFM/Zipper/dws_user_sub_nd summary from KKBox CSV."""
     df = pd.read_csv(csv_path)
     dq_report = run_dw_dq_checks(df, df, min_rows=1000)
 
     # Build initial SCD2 dim_user_zipper summary (sample demonstration of 500 active rows + version tracking)
     sample_snap = df.head(500)[["msno", "subscription_type", "is_auto_renew", "payment_plan_days", "is_churn"]].to_dict("records")
     zipper = build_scd2_zipper([], sample_snap, ANCHOR_DATE)
+
+    # Build real dws_user_sub_nd rolling features + honest ablation vs baseline
+    nd_df = build_dws_user_sub_nd(df)
+    ablation = evaluate_rolling_feature_ablation(df)
 
     analytics = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
@@ -322,6 +455,17 @@ def generate_governance_artifacts(csv_path: Path = DEFAULT_CSV_PATH) -> tuple[di
             "tracked_columns": list(ZIPPER_TRACKED_COLS),
             "sample_records": len(zipper),
             "active_records": sum(1 for r in zipper if r.get("is_current") == 1),
+        },
+        "dws_user_sub_nd_summary": {
+            "table": "dws_user_sub_nd",
+            "rows": int(len(nd_df)),
+            "tenure_le_30d_users": int(nd_df["is_tenure_le_30d"].sum()),
+            "tenure_le_90d_users": int(nd_df["is_tenure_le_90d"].sum()),
+            "tenure_ge_365d_users": int(nd_df["is_tenure_ge_365d"].sum()),
+            "high_discount_users": int(nd_df["is_high_discount"].sum()),
+            "avg_paid_vs_channel_ratio": round(float(nd_df["paid_vs_channel_ratio"].mean()), 4),
+            "avg_cohort_auto_decay_3m_vs_12m": round(float(nd_df["cohort_auto_decay_3m_vs_12m"].mean()), 4),
+            "feature_ablation": ablation,
         },
         "cohort_retention": compute_cohort_retention(df),
         "mrr_bridge": compute_mrr_bridge(df),

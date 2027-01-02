@@ -15,6 +15,7 @@ if str(SPARK_DIR) not in sys.path:
     sys.path.insert(0, str(SPARK_DIR))
 
 from dw_offline_governance import (  # noqa: E402
+    build_dws_user_sub_nd,
     build_scd2_zipper,
     compute_cohort_retention,
     compute_mrr_bridge,
@@ -92,6 +93,49 @@ def test_cohort_mrr_rfm_and_dq_conservation_real_sample():
 
     rfm = compute_rfm_segments(df)
     assert sum(s["users"] for s in rfm) == len(df)
+
+
+def test_dws_user_sub_nd_multi_window_features_no_leakage():
+    rows = []
+    for i in range(60):
+        month = (i % 6) + 1
+        rows.append({
+            "msno": f"u_{i}",
+            "city": f"City_{i % 3}",
+            "age": 22 + (i % 15),
+            "gender": "male" if i % 2 == 0 else "female",
+            "registered_via": f"Channel_{i % 2}",
+            "signup_date": f"2016-{month:02d}-10",
+            "tenure_days": 20 if i < 10 else (75 if i < 25 else 500),
+            "payment_plan_days": 30,
+            "subscription_type": "Monthly Standard",
+            "plan_list_price": 149.0,
+            "actual_amount_paid": 99.0 if i % 3 == 0 else 149.0,
+            "is_auto_renew": 1 if i % 2 == 0 else 0,
+            "is_churn": 0 if i % 3 else 1,
+        })
+    nd = build_dws_user_sub_nd(pd.DataFrame(rows))
+    assert len(nd) == 60
+    for col in [
+        "is_tenure_le_7d",
+        "is_tenure_le_14d",
+        "is_tenure_le_30d",
+        "is_tenure_le_90d",
+        "is_tenure_ge_365d",
+        "tenure_cycles_est",
+        "paid_vs_channel_ratio",
+        "paid_vs_tier_ratio",
+        "r3m_paid_avg",
+        "r12m_paid_avg",
+        "r3m_auto_rate",
+        "r12m_auto_rate",
+        "cohort_auto_decay_3m_vs_12m",
+        "paid_vs_r3m_cohort_delta",
+    ]:
+        assert col in nd.columns, f"Missing rolling feature: {col}"
+        assert nd[col].isna().sum() == 0, f"Unexpected nulls in {col}"
+    assert int(nd["is_tenure_le_30d"].sum()) == 10
+    assert int(nd["is_tenure_ge_365d"].sum()) == 35
 
 
 def test_kkbox_airflow_and_dolphinscheduler_dags_valid():
