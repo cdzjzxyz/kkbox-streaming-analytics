@@ -24,7 +24,7 @@
               <span class="es-status-emoji"></span>
               <div class="es-status-info">
                 <span class="es-status-label">实时索引运维工具箱</span>
-                <span class="es-status-value" style="font-size: 0.65rem; color: var(--text-muted);">调用真实 ES Refresh API 刷新分片缓存与 KKBox CSV 快照导出</span>
+                <span class="es-status-value" style="font-size: 0.65rem; color: var(--text-muted);">调用 ES Refresh API 刷新分片缓存与导出快照</span>
               </div>
             </div>
             <div class="toolbox-btn-row" v-if="isAdmin">
@@ -474,9 +474,10 @@ export default {
 }
 
 .data-table th, .data-table td {
-  padding: 0.7rem 0.9rem;
+  padding: 0.55rem 0.45rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
   white-space: nowrap;
+  font-size: 0.74rem;
 }
 
 .data-table th {

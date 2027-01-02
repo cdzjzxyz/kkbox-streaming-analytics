@@ -74,7 +74,7 @@
             </div>
             <div class="rating-capsule-wrapper">
               <div class="rating-capsule" :style="{ borderColor: cityItem.color + '40' }">
-                <span class="rating-val-text">¥{{ cityItem.avgPaid }}</span>
+                <span class="rating-val-text">{{ cityItem.avgPaid }} NTD</span>
               </div>
             </div>
           </div>
@@ -684,7 +684,7 @@ export default {
 .genre-details {
   display: flex;
   flex-direction: column;
-  width: 85px;
+  width: 132px;
   flex-shrink: 0;
   gap: 1px;
 }

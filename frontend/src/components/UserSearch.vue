@@ -46,7 +46,7 @@
         <div v-else class="kkbox-users-list">
           <div v-for="user in users" :key="user.user_id" :class="['kkbox-user-item', { active: selectedUser && selectedUser.user_id === user.user_id }]" @click="selectUser(user)">
             <div class="user-avatar-circle" :style="{ background: getSubColor(user.subscription_type) }">
-              <span class="avatar-text">#{{ String(user.user_id).slice(-2) }}</span>
+              <span class="avatar-text">{{ user.user_id }}</span>
             </div>
             <div class="user-item-info">
               <div class="user-item-title">订户 #{{ user.user_id }} ({{ user.is_auto_renew === 1 ? '自动续费' : '手动' }})</div>
@@ -75,7 +75,7 @@
           <div class="profile-hero-banner" :style="{ background: `linear-gradient(180deg, ${getSubColor(selectedUser.subscription_type)}55 0%, #111114 100%)` }">
             <div class="hero-left">
               <div class="hero-avatar" :style="{ background: getSubColor(selectedUser.subscription_type) }">
-                <span></span>
+                <span class="hero-avatar-id">#{{ selectedUser.user_id }}</span>
               </div>
               <div class="hero-info">
                 <span class="hero-sub-title">WSDM KKBox 真实商业订户 · msno: {{ (selectedUser.msno || '').slice(0, 14) }}...</span>
@@ -523,15 +523,18 @@ export default {
 }
 
 .user-avatar-circle {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  min-width: 34px;
+  width: auto;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow: 0 4px 8px rgba(0,0,0,0.3);
   flex-shrink: 0;
 }
+.hero-avatar-id { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; font-weight: 700; color: #09090b; }
 
 .avatar-text {
   font-size: 0.65rem;
