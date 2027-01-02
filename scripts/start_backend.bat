@@ -5,9 +5,9 @@ echo  KKBox Pulse - Spring Boot Backend Launcher
 echo ============================================
 echo.
 
-if "%DEEPSEEK_API_KEY%"=="" (
-    echo [INFO] DEEPSEEK_API_KEY is not set. AI assistant will run in local tool-routing fallback mode.
-    echo        To enable live LLM: set DEEPSEEK_API_KEY=your_api_key
+if "%LLM_API_KEY%"=="" if "%DEEPSEEK_API_KEY%"=="" (
+    echo [INFO] LLM_API_KEY / DEEPSEEK_API_KEY not set in shell; FastAPI will auto-load root .env or use local tool-routing fallback.
+    echo        To configure live LLM: copy .env.example .env and fill LLM_API_KEY / LLM_BASE_URL / LLM_MODEL
     echo.
 )
 

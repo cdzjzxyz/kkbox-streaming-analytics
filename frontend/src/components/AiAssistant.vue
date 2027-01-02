@@ -444,7 +444,8 @@ export default {
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: top;
   white-space: normal;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 .ai-bubble-text :deep(.md-table td:first-child) { white-space: nowrap; }
 .ai-bubble-text :deep(.md-table tbody tr:last-child td) { border-bottom: none; }

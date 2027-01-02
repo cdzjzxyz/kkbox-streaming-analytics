@@ -91,7 +91,7 @@
 
       <div class="diagnostic-column center-col">
         <div class="glass-chart-card importance-card">
-          <h3 class="panel-subtitle-styled">零泄露 GBDT 置换特征重要性 (Permutation AUC)</h3>
+          <h3 class="panel-subtitle-styled">零泄露 {{ modelEval.shortName }} 置换特征重要性 (Permutation AUC)</h3>
           <div ref="importanceChart" class="chart-container"></div>
         </div>
       </div>
@@ -103,7 +103,7 @@
             <span class="strategy-active-badge">真实归因驱动</span>
           </div>
           <p class="console-intro-text">
-            基于零泄露 GBDT 置换特征权重（自动续费 38.0%、套餐周期 20.9%、获客渠道 12.9%），系统自动生成精准商业留存动作：
+            基于零泄露 {{ modelEval.shortName }} 置换特征权重（{{ topFeatureSummary }}），系统自动生成精准商业留存动作：
           </p>
 
           <div class="strategy-list">
@@ -118,7 +118,7 @@
                 <span><strong>数据支撑:</strong> 流失率 86.6% → 56.0%</span>
               </div>
               <p class="strategy-details">
-                自动续费是第一大防流失因子（贡献 38.0%）。对短周期手动易流失群定向发放“首月绑卡立减 30 NTD”券，将流失风险降低超 30 个百分点。
+                自动续费是第一大防流失因子（贡献 {{ topAutoRenewPct }}%）。对短周期手动易流失群定向发放“首月绑卡立减 30 NTD”券，将流失风险降低超 30 个百分点。
               </p>
             </div>
 
@@ -172,6 +172,7 @@ export default {
     const importanceChart = ref(null)
 
     const modelEval = ref({
+      shortName: 'Random Forest',
       modelName: '正在加载零泄露 KKBox 模型评估报告...',
       accuracy: '--',
       precision: '--',
@@ -180,6 +181,9 @@ export default {
       rocAuc: '--',
       datasetRows: 0
     })
+
+    const topFeatureSummary = ref('自动续费开关 40.4%、注册获客渠道 12.9%、账号在网时长 10.0%')
+    const topAutoRenewPct = ref('40.4')
 
     const funnelStats = ref({
       totalUsers: 0,
@@ -220,6 +224,7 @@ export default {
         const selected = metricsData?.churn_model?.selected
         if (selected) {
           modelEval.value = {
+            shortName: selected.model_name || 'Random Forest',
             modelName: `${selected.model_name} (零泄露 KKBox 流失模型)`,
             accuracy: (selected.accuracy * 100).toFixed(2),
             precision: (selected.precision * 100).toFixed(1),
@@ -227,6 +232,18 @@ export default {
             f1: (selected.f1_score * 100).toFixed(2),
             rocAuc: Number(selected.roc_auc).toFixed(4),
             datasetRows: Number(metricsData.dataset_rows || totalUsers)
+          }
+        }
+
+        const rawFeatures = metricsData?.churn_model?.feature_importances || []
+        if (rawFeatures.length > 0) {
+          topFeatureSummary.value = rawFeatures
+            .slice(0, 3)
+            .map(f => `${String(f.name || f.feature).split(' (')[0]} ${(Number(f.importance || 0) * 100).toFixed(1)}%`)
+            .join('、')
+          const autoFeat = rawFeatures.find(f => f.feature === 'is_auto_renew') || rawFeatures[0]
+          if (autoFeat) {
+            topAutoRenewPct.value = (Number(autoFeat.importance || 0) * 100).toFixed(1)
           }
         }
 
@@ -310,7 +327,7 @@ export default {
     onActivated(() => { nextTick(() => setTimeout(handleResize, 80)) })
     onUnmounted(() => { window.removeEventListener('resize', handleResize); charts.forEach(c => c && c.dispose()) })
 
-    return { funnelChart, churnChart, importanceChart, modelEval, funnelStats, dialOffset }
+    return { funnelChart, churnChart, importanceChart, modelEval, funnelStats, dialOffset, topFeatureSummary, topAutoRenewPct }
   }
 }
 </script>

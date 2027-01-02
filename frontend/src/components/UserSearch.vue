@@ -128,7 +128,7 @@
                 <div class="predict-model-card">
                   <div class="predict-item-bar-box">
                     <div class="p-item-header">
-                      <span>零泄露流失风险 ({{ prediction.churn_model_name || 'GBDT' }})</span>
+                      <span>零泄露流失风险 ({{ prediction.churn_model_name || 'Random Forest' }})</span>
                       <span class="risk-badge-text" :style="{ color: prediction.risk_level === 'High' ? '#f87171' : '#34d399' }">
                         {{ (prediction.churn_risk_probability * 100).toFixed(1) }}% ({{ translateRisk(prediction.risk_level) }})
                       </span>
